@@ -105,7 +105,6 @@ const handleKeydown = (event) => {
       role="listbox"
       :aria-label="placeholder"
       class="mc-select-options"
-      :style="{ minWidth: width === '100%' ? '160px' : width }"
       @keydown="handleKeydown"
     >
       <button

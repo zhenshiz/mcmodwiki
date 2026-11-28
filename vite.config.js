@@ -7,6 +7,8 @@ import Components from 'unplugin-vue-components/vite'
 import { NaiveUiResolver } from 'unplugin-vue-components/resolvers'
 
 export default defineConfig({
+  // Keep pre-bundled dependencies separate when checkouts share node_modules.
+  cacheDir: '.vite',
   plugins: [
     legacy({
       targets: ['defaults', 'not IE 11'],

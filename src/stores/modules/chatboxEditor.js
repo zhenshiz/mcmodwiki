@@ -1,7 +1,7 @@
 import { componentLabel } from '@/views/more/chatbox/text/textComponent.js'
 import { defineStore } from 'pinia'
 import { useGameBridgeStore } from './gameBridge.js'
-import { gameFileTree, gameFileRequest } from '@/views/more/chatbox/bridge/gameFiles.js'
+import { gameFileTree, gameFileRequest, isLegacyDialogueTextError } from '@/views/more/chatbox/bridge/gameFiles.js'
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import _ from 'lodash'
 import { Portrait } from '@/assets/more/chatbox/chatboxTheme.js'
@@ -532,7 +532,10 @@ export const useChatBoxEditorStore = defineStore(
         }
       } catch (err) {
         console.error('保存失败', err)
-        message.error(t('保存失败：{}', t(err.message)))
+        const reason = isLegacyDialogueTextError(err.message)
+          ? t('当前游戏端不支持对话富文本。请更新 ChatBox 并重启游戏。联机时请同时更新服务端。')
+          : t(err.message)
+        message.error(t('保存失败：{}', reason))
         return false
       }
     }

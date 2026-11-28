@@ -2,21 +2,25 @@
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Icon } from '@iconify/vue'
+import { useVoerkaI18n } from '@voerkai18n/vue'
 import Button from '@/components/Button.vue'
+import Select from '@/components/form/Select.vue'
 import Modal from '@/components/Modal.vue'
-import { t } from '@/languages'
+import { i18nScope } from '@/languages'
 import resourceData, { curseforgeModUrl } from '@/assets/info/resources.js'
 
+const { t } = useVoerkaI18n(i18nScope)
 const search = ref('')
 const category = ref('all')
-const minecraft = ref('all')
+const selectedVersion = ref('all')
 const selectedResource = ref(null)
 const detailsVisible = ref(false)
 const categories = computed(() => [
   { id: 'all', label: t('全部资源'), icon: 'lucide:layout-grid' },
-  { id: 'mod', label: t('独立模组'), icon: 'lucide:box' },
-  { id: 'nbt', label: t('NBT 作品'), icon: 'lucide:file-box' },
-  { id: 'other', label: t('其他文件'), icon: 'lucide:files' },
+  { id: 'mod', label: t('MC 模组'), icon: 'lucide:box', artLabel: 'MOD' },
+  { id: '7dtd', label: t('七日杀模组'), icon: 'lucide:gamepad-2', artLabel: '7DTD' },
+  { id: 'nbt', label: t('NBT 作品'), icon: 'lucide:file-box', artLabel: 'NBT' },
+  { id: 'other', label: t('其他文件'), icon: 'lucide:files', artLabel: 'FILE' },
 ])
 const categoryInfo = (id) => categories.value.find((item) => item.id === id)
 const resources = computed(() =>
@@ -28,40 +32,89 @@ const resources = computed(() =>
     usage: item.usage ? t(item.usage) : '',
   })),
 )
-const versions = computed(() =>
-  [...new Set(resources.value.flatMap((item) => item.releases.flatMap((r) => r.minecraft)))].sort(
-    (a, b) => b.localeCompare(a, undefined, { numeric: true }),
+const categoryResources = computed(() =>
+  resources.value.filter((item) => category.value === 'all' || item.category === category.value),
+)
+const resourceGame = (item) => (item.category === '7dtd' ? '7dtd' : 'minecraft')
+const gameName = (game) => (game === '7dtd' ? t('七日杀') : 'Minecraft')
+const versionKey = (game, version) => `${game}:${version}`
+const versionsByGame = computed(() => {
+  const groups = new Map()
+  for (const item of categoryResources.value) {
+    if (!item.releases.length) continue
+    const game = resourceGame(item)
+    const versions = groups.get(game) ?? new Set()
+    for (const release of item.releases) {
+      for (const version of release.gameVersions) versions.add(version)
+    }
+    groups.set(game, versions)
+  }
+  return groups
+})
+const versionOptions = computed(() => [
+  { value: 'all', label: t('全部版本') },
+  ...[...versionsByGame.value].flatMap(([game, versions]) =>
+    [...versions]
+      .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
+      .map((version) => ({
+        value: versionKey(game, version),
+        label: versionsByGame.value.size === 1 ? version : `${gameName(game)} ${version}`,
+      })),
   ),
+])
+const versionCaption = computed(() =>
+  versionsByGame.value.size === 1
+    ? gameName(versionsByGame.value.keys().next().value)
+    : t('游戏版本'),
 )
 const availableCount = computed(() => resources.value.filter((item) => item.releases.length).length)
+const sevenDaysPending = computed(
+  () => category.value === '7dtd' && !categoryResources.value.length,
+)
+const latestRelease = (item) =>
+  item.releases.find(
+    (release) =>
+      selectedVersion.value === 'all' ||
+      release.gameVersions.some(
+        (version) => versionKey(resourceGame(item), version) === selectedVersion.value,
+      ),
+  )
 const filteredResources = computed(() => {
   const query = search.value.trim().toLocaleLowerCase()
-  return resources.value.filter((item) => {
-    if (category.value !== 'all' && item.category !== category.value) return false
-    if (
-      minecraft.value !== 'all' &&
-      !item.releases.some((r) => r.minecraft.includes(minecraft.value))
-    )
-      return false
-    const text = [
-      item.title,
-      item.description,
-      ...item.tags,
-      ...item.releases.flatMap((r) => [r.version, ...r.minecraft, ...r.loaders]),
-    ]
-      .join(' ')
-      .toLocaleLowerCase()
-    return !query || text.includes(query)
-  })
+  return categoryResources.value
+    .map((item) => ({ ...item, latestRelease: latestRelease(item) }))
+    .filter((item) => {
+      if (selectedVersion.value !== 'all' && !item.latestRelease) return false
+      if (!query) return true
+      const text = [
+        item.title,
+        item.description,
+        categoryInfo(item.category).label,
+        gameName(resourceGame(item)),
+        ...item.tags,
+        ...item.releases.flatMap((r) => [r.version, ...r.gameVersions, ...(r.loaders ?? [])]),
+      ]
+        .join(' ')
+        .toLocaleLowerCase()
+      return text.includes(query)
+    })
 })
 const countCategory = (id) =>
   resources.value.filter((item) => id === 'all' || item.category === id).length
 const downloadUrl = (url) =>
   url.startsWith('https://') ? url : `${import.meta.env.BASE_URL}${url.replace(/^\//, '')}`
-const latestRelease = (item) =>
-  item.releases.find(
-    (release) => minecraft.value === 'all' || release.minecraft.includes(minecraft.value),
-  )
+const releaseCompatibility = (item, release) => {
+  const game = resourceGame(item)
+  const versions = `${gameName(game)} ${release.gameVersions.join(' / ')}`
+  const loaders = release.loaders?.join(' / ') || (game === 'minecraft' ? t('通用文件') : '')
+  return loaders ? `${versions} · ${loaders}` : versions
+}
+const selectCategory = (id) => {
+  category.value = id
+  if (!versionOptions.value.some((option) => option.value === selectedVersion.value)) {
+    selectedVersion.value = 'all'
+  }
+}
 const showDetails = (item) => {
   selectedResource.value = item
   detailsVisible.value = true
@@ -69,7 +122,7 @@ const showDetails = (item) => {
 const resetFilters = () => {
   search.value = ''
   category.value = 'all'
-  minecraft.value = 'all'
+  selectedVersion.value = 'all'
 }
 </script>
 
@@ -85,7 +138,7 @@ const resetFilters = () => {
         </h1>
         <p>{{ t('一些特别的模组，一些创作的小成果。') }}</p>
         <p class="hero-description">
-          {{ t('独立发布的模组、商店与任务 NBT，以及更多实用文件，在这里免费下载与学习。') }}
+          {{ t('免费下载 MC 模组、七日杀模组、NBT 作品和其他实用文件。') }}
         </p>
       </div>
       <div class="workshop-note">
@@ -109,7 +162,7 @@ const resetFilters = () => {
             type="button"
             class="category-tab"
             :aria-pressed="category === item.id"
-            @click="category = item.id"
+            @click="selectCategory(item.id)"
           >
             <Icon :icon="item.icon" width="16" />{{ item.label
             }}<span>{{ countCategory(item.id) }}</span>
@@ -127,16 +180,21 @@ const resetFilters = () => {
       </div>
       <div class="collection-summary">
         <p aria-live="polite">{{ t('找到 {} 项资源', [filteredResources.length]) }}</p>
-        <label v-if="versions.length" class="version-filter">
-          <span>Minecraft</span>
-          <select v-model="minecraft" :aria-label="t('筛选 Minecraft 版本')">
-            <option value="all">{{ t('全部版本') }}</option>
-            <option v-for="version in versions" :key="version" :value="version">
-              {{ version }}
-            </option>
-          </select>
-        </label>
-        <span v-else class="pending-note"><span />{{ t('首批资源整理中') }}</span>
+        <div
+          v-if="versionOptions.length > 1"
+          class="version-filter"
+          role="group"
+          :aria-label="t('筛选游戏版本')"
+        >
+          <span>{{ versionCaption }}</span>
+          <Select
+            v-model="selectedVersion"
+            :options="versionOptions"
+            :placeholder="t('筛选游戏版本')"
+            :ignore-case="false"
+            width="180px"
+          />
+        </div>
       </div>
 
       <div v-if="filteredResources.length" class="resource-grid">
@@ -148,9 +206,7 @@ const resetFilters = () => {
         >
           <div class="resource-art" aria-hidden="true">
             <div class="art-grid" />
-            <span class="art-type">{{
-              item.category === 'mod' ? 'MOD' : item.category === 'nbt' ? 'NBT' : 'FILE'
-            }}</span>
+            <span class="art-type">{{ categoryInfo(item.category).artLabel }}</span>
             <div class="art-icon">
               <Icon :icon="item.icon || categoryInfo(item.category).icon" width="48" />
             </div>
@@ -175,10 +231,9 @@ const resetFilters = () => {
             </div>
             <p class="resource-compatibility">
               <Icon icon="lucide:layers" width="15" />
-              <template v-if="latestRelease(item)"
-                >{{ latestRelease(item).minecraft.join(' / ') }} ·
-                {{ latestRelease(item).loaders.join(' / ') || t('通用文件') }}</template
-              >
+              <template v-if="item.latestRelease">{{
+                releaseCompatibility(item, item.latestRelease)
+              }}</template>
               <template v-else>{{ t('适配信息随文件发布') }}</template>
             </p>
             <RouterLink v-if="item.docs" :to="item.docs" class="documentation-link">
@@ -187,11 +242,11 @@ const resetFilters = () => {
             </RouterLink>
             <div class="resource-actions">
               <a
-                v-if="latestRelease(item)"
+                v-if="item.latestRelease"
                 class="download-link"
-                :href="downloadUrl(latestRelease(item).url)"
-                :download="latestRelease(item).filename"
-                :target="latestRelease(item).url.startsWith('https://') ? '_blank' : undefined"
+                :href="downloadUrl(item.latestRelease.url)"
+                :download="item.latestRelease.filename"
+                :target="item.latestRelease.url.startsWith('https://') ? '_blank' : undefined"
                 rel="noopener noreferrer"
               >
                 <Icon icon="lucide:download" width="16" />{{ t('免费下载') }}
@@ -208,9 +263,15 @@ const resetFilters = () => {
       </div>
       <div v-else class="empty-state">
         <Icon icon="lucide:package-search" width="42" />
-        <h2>{{ t('没有找到匹配的资源') }}</h2>
-        <p>{{ t('试试其他关键词，或清除筛选条件。') }}</p>
-        <Button @click="resetFilters">{{ t('清除筛选') }}</Button>
+        <h2>{{ sevenDaysPending ? t('暂未发布七日杀模组') : t('没有找到匹配的资源') }}</h2>
+        <p>
+          {{
+            sevenDaysPending
+              ? t('模组发布后可在这里查看适配版本并下载。')
+              : t('试试其他关键词，或清除筛选条件。')
+          }}
+        </p>
+        <Button v-if="!sevenDaysPending" @click="resetFilters">{{ t('清除筛选') }}</Button>
       </div>
     </section>
 
@@ -238,10 +299,7 @@ const resetFilters = () => {
             <li v-for="release in selectedResource.releases" :key="release.version + release.url">
               <div class="release-info">
                 <strong>{{ release.version }}</strong>
-                <span
-                  >Minecraft {{ release.minecraft.join(' / ') }} ·
-                  {{ release.loaders.join(' / ') || t('通用文件') }}</span
-                >
+                <span>{{ releaseCompatibility(selectedResource, release) }}</span>
                 <div
                   v-if="release.dependencies?.length || release.optionalDependencies?.length"
                   class="release-deps"
@@ -250,7 +308,7 @@ const resetFilters = () => {
                     <span class="dep-label">{{ t('依赖模组') }}</span>
                     <template v-for="name in release.dependencies" :key="`dep-${name}`">
                       <a
-                        v-if="curseforgeModUrl(name)"
+                        v-if="selectedResource.category !== '7dtd' && curseforgeModUrl(name)"
                         class="dep-chip"
                         :href="curseforgeModUrl(name)"
                         target="_blank"
@@ -264,7 +322,7 @@ const resetFilters = () => {
                     <span class="dep-label">{{ t('可选联动') }}</span>
                     <template v-for="name in release.optionalDependencies" :key="`opt-${name}`">
                       <a
-                        v-if="curseforgeModUrl(name)"
+                        v-if="selectedResource.category !== '7dtd' && curseforgeModUrl(name)"
                         class="dep-chip dep-chip--optional"
                         :href="curseforgeModUrl(name)"
                         target="_blank"
@@ -435,29 +493,22 @@ h1 {
 }
 .collection-summary {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
   min-height: 60px;
+  padding: 8px 0;
   color: rgb(var(--ui-muted));
   font-size: 12px;
 }
-.pending-note,
 .version-filter {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.pending-note > span {
-  width: 6px;
-  height: 6px;
-  background: rgb(var(--ui-muted));
-}
-.version-filter select {
-  padding: 6px 8px;
-  border: 1px solid rgb(var(--ui-line));
-  background: rgb(var(--ui-surface));
-  color: rgb(var(--ui-text));
+.version-filter > span {
+  white-space: nowrap;
 }
 .resource-grid {
   display: grid;

@@ -13,7 +13,7 @@ export function gameFileTree(files = [], serverSession = '') {
       const key = parent ? `${parent}/${segment}` : segment
       let node = folders.get(key)
       if (!node) {
-        node = { name: segment, path: key, isFolder: true, isOpen: true, game: true, children: [] }
+        node = { name: segment, path: key, isFolder: true, game: true, children: [] }
         folders.set(key, node); children.push(node)
       }
       children = node.children; parent = key
@@ -26,4 +26,8 @@ export function gameFileTree(files = [], serverSession = '') {
 export function gameFileRequest(file, serverSession) {
   if (!serverSession || file.serverSession !== serverSession) throw new Error('游戏连接已变化，请重新读取文件')
   return { kind: file.kind, resourceId: file.resourceId, serverSession }
+}
+
+export function isLegacyDialogueTextError(message) {
+  return /Expected STRING but was BEGIN_(?:OBJECT|ARRAY) at path \$\.dialogues\.[^\r\n]*\[\d+\]\.(?:dialogBox\.(?:name|text)|options\[\d+\]\.text)\s*$/.test(message)
 }

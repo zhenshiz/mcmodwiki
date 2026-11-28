@@ -1,7 +1,7 @@
 <script setup>
-defineOptions({ name: 'McInput' })
+defineOptions({ name: 'McInput', inheritAttrs: false })
 import _ from 'lodash'
-import { computed, ref } from 'vue'
+import { computed, ref, useAttrs } from 'vue'
 
 const props = defineProps({
   modelValue: [String, Number],
@@ -34,6 +34,9 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue', 'change', 'input'])
 const inputRef = ref()
+const attrs = useAttrs()
+const fieldAttrs = () =>
+  Object.fromEntries(Object.entries(attrs).filter(([key]) => !['class', 'style'].includes(key)))
 
 const variantClasses = computed(() => `mc-input mc-input--${props.variant}`)
 
@@ -60,7 +63,11 @@ defineExpose({ getInput })
 </script>
 
 <template>
-  <div class="w-full relative flex items-center group" :class="[variantClasses]">
+  <div
+    class="w-full relative flex items-center group"
+    :class="[variantClasses, attrs.class]"
+    :style="attrs.style"
+  >
     <div
       v-if="$slots.header"
       class="mr-2 text-ui-muted group-focus-within:text-ui-link transition-colors"
@@ -69,6 +76,7 @@ defineExpose({ getInput })
     </div>
 
     <input
+      v-bind="fieldAttrs()"
       ref="inputRef"
       class="w-full h-full bg-transparent border-none outline-none text-base text-ui-text placeholder:text-ui-muted"
       :class="inputClass"

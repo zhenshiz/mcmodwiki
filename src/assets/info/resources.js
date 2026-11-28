@@ -1,4 +1,4 @@
-// 新增资源只需在这里维护信息，站内下载文件放入 public/downloads/ 对应目录。
+// 站内下载文件放入 public/downloads/。七日杀模组使用 category: '7dtd' 和对应的 gameVersions。
 export default [
   {
     id: 'flashlight',
@@ -12,7 +12,7 @@ export default [
     releases: [
       {
         version: '1.0.0',
-        minecraft: ['1.21.1'],
+        gameVersions: ['1.21.1'],
         loaders: ['NeoForge'],
         dependencies: ['LDLib2', 'Photon', 'Kilagraph'],
         optionalDependencies: ['TaCZ', 'Curios', 'Create Aeronautics'],
@@ -27,14 +27,16 @@ export default [
     title: 'MapLib',
     category: 'mod',
     icon: 'lucide:map',
-    description: '为地图制作提供实体编辑、剧情控制、过场动画、计划任务和路线导航，支持 KubeJS 脚本接入。',
+    description:
+      '为地图制作提供实体编辑、剧情控制、过场动画、计划任务和路线导航，支持 KubeJS 脚本接入。',
     tags: ['地图制作', 'NeoForge', '1.21.1'],
     docs: '/wiki/MapLib',
-    usage: '需要 LDLib2 2.2.41+，客户端和服务端均需安装。Baritone 1.11.3 已内嵌；KubeJS、Simple Voice Chat 和 ViScriptQuests 按需安装。MapLib 使用 MIT 许可证，内嵌 Baritone 使用 LGPL-3.0-or-later。',
+    usage:
+      '需要 LDLib2 2.2.41+，客户端和服务端均需安装。Baritone 1.11.3 已内嵌；KubeJS、Simple Voice Chat 和 ViScriptQuests 按需安装。MapLib 使用 MIT 许可证，内嵌 Baritone 使用 LGPL-3.0-or-later。',
     releases: [
       {
         version: '1.0.2',
-        minecraft: ['1.21.1'],
+        gameVersions: ['1.21.1'],
         loaders: ['NeoForge'],
         dependencies: ['LDLib2'],
         optionalDependencies: ['KubeJS', 'Simple Voice Chat', 'ViScriptQuests'],
@@ -60,4 +62,6 @@ const curseforgeSlugs = {
 }
 
 export const curseforgeModUrl = (name) =>
-  curseforgeSlugs[name] ? `https://www.curseforge.com/minecraft/mc-mods/${curseforgeSlugs[name]}` : null
+  curseforgeSlugs[name]
+    ? `https://www.curseforge.com/minecraft/mc-mods/${curseforgeSlugs[name]}`
+    : null

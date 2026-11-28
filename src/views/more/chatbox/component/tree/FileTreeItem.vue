@@ -4,11 +4,13 @@ import { Icon } from '@iconify/vue'
 
 const props = defineProps({
   node: { type: Object, required: true },
+  collapsedFolders: { type: Set, required: true },
   level: { type: Number, default: 0 },
   selectedPath: { type: String, default: '' }
 })
 
 const emit = defineEmits(['toggle', 'select', 'select-any'])
+const isOpen = computed(() => props.node.isFolder && !props.collapsedFolders.has(props.node.path))
 
 // 缩进计算
 const indentStyle = computed(() => ({
@@ -18,7 +20,7 @@ const indentStyle = computed(() => ({
 // 图标逻辑
 const iconName = computed(() => {
   if (props.node.isFolder) {
-    return props.node.isOpen ? 'lucide:folder-open' : 'lucide:folder'
+    return isOpen.value ? 'lucide:folder-open' : 'lucide:folder'
   }
   // 根据我们的解析类型返回图标
   if (props.node.type === 'theme') return 'lucide:palette' // 主题文件
@@ -45,19 +47,21 @@ const handleClick = () => {
 
 <template>
   <div>
-    <div
-      class="flex items-center py-1 cursor-pointer select-none hover:bg-ui-inset transition-colors text-sm border-l-2 border-transparent"
+    <button
+      type="button"
+      class="flex w-full items-center py-1 text-left cursor-pointer select-none hover:bg-ui-inset transition-colors text-sm border-l-2 border-transparent"
       :class="{ 'bg-ui-inset border-ui-link': selectedPath === node.path }"
       :style="indentStyle"
+      :aria-expanded="node.isFolder ? isOpen : undefined"
       @click="handleClick"
     >
       <Icon
         v-if="node.isFolder"
         icon="lucide:chevron-right"
         class="w-3 h-3 mr-1 text-ui-muted transition-transform duration-200 shrink-0"
-        :class="{ 'rotate-90': node.isOpen }"
+        :class="{ 'rotate-90': isOpen }"
       />
-      <div v-else class="w-4 h-4 shrink-0"></div>
+      <span v-else class="w-4 h-4 shrink-0" />
 
       <Icon :icon="iconName" class="w-4 h-4 mr-2 shrink-0" :class="iconColor" />
 
@@ -65,13 +69,14 @@ const handleClick = () => {
             :class="{ 'text-ui-text font-medium': selectedPath === node.path }">
         {{ node.name }}
       </span>
-    </div>
+    </button>
 
-    <div v-if="node.isFolder && node.isOpen">
+    <div v-if="isOpen">
       <FileTreeItem
         v-for="child in node.children"
         :key="child.path"
         :node="child"
+        :collapsed-folders="collapsedFolders"
         :level="level + 1"
         :selected-path="selectedPath"
         @toggle="emit('toggle', $event)"

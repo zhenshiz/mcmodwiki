@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, reactive, watch } from 'vue'
 import { useGameBridgeStore } from '@/stores/modules/gameBridge.js'
 import { useChatBoxEditorStore } from '@/stores'
 import { Icon } from '@iconify/vue'
@@ -10,10 +10,13 @@ import { useDialog } from '@/components/register/useDialog.js'
 const store = useChatBoxEditorStore()
 const bridge = useGameBridgeStore()
 const dialog = useDialog()
+const collapsedFolders = reactive(new Set())
+
+watch(() => bridge.serverSession, () => collapsedFolders.clear())
 
 const handleToggle = (node) => {
-  node.isOpen = !node.isOpen
-  store.selectTreeNode(node)
+  if (collapsedFolders.has(node.path)) collapsedFolders.delete(node.path)
+  else collapsedFolders.add(node.path)
 }
 
 const handleSelectNode = async (node) => {
@@ -103,6 +106,7 @@ const copySelectedPath = async () => {
           v-for="node in store.gameFiles"
           :key="node.path"
           :node="node"
+          :collapsed-folders="collapsedFolders"
           :selected-path="store.selectedTreeNode?.path || store.currentFile?.path"
           @toggle="handleToggle"
           @select="handleSelectNode"

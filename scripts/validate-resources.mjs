@@ -13,20 +13,26 @@ for (const item of resources) {
     throw new Error(`资源 ID 无效或重复：${item.id}`)
   }
   ids.add(item.id)
-  if (!item.title || !item.description || !['mod', 'nbt', 'other'].includes(item.category)) {
+  if (
+    !item.title ||
+    !item.description ||
+    !['mod', '7dtd', 'nbt', 'other'].includes(item.category)
+  ) {
     throw new Error(`资源缺少标题、介绍或有效分类：${item.id}`)
   }
   for (const field of ['tags', 'releases']) {
     if (!Array.isArray(item[field])) throw new Error(`资源 ${item.id} 的 ${field} 必须是数组`)
   }
   for (const release of item.releases) {
+    const loaders = item.category === '7dtd' ? (release.loaders ?? []) : release.loaders
     if (
       !release.version ||
       !release.filename ||
       !release.url ||
-      !release.minecraft?.length ||
-      !Array.isArray(release.minecraft) ||
-      !Array.isArray(release.loaders)
+      !Array.isArray(release.gameVersions) ||
+      !release.gameVersions.length ||
+      release.gameVersions.some((version) => typeof version !== 'string' || !version.trim()) ||
+      !Array.isArray(loaders)
     ) {
       throw new Error(`资源 ${item.id} 的下载版本缺少版本号、文件名、地址或适配信息`)
     }
@@ -47,7 +53,7 @@ for (const item of resources) {
       if (!list) continue
       if (!Array.isArray(list)) throw new Error(`资源 ${item.id} 的 ${field} 必须是数组`)
       for (const name of list) {
-        if (!curseforgeModUrl(name)) {
+        if (item.category !== '7dtd' && !curseforgeModUrl(name)) {
           throw new Error(`资源 ${item.id} 的依赖 ${name} 缺少 CurseForge 页面配置`)
         }
       }
