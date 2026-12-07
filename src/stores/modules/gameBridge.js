@@ -5,6 +5,7 @@ import { t } from '@/languages'
 import { acceptsPreviewFrame } from '@/views/more/chatbox/bridge/previewFrames.js'
 import { EditorConnection, EDITOR_PROTOCOL } from '@/views/more/chatbox/bridge/EditorConnection.js'
 import { acceptsDebugState, sameDebugPosition } from '@/views/more/chatbox/bridge/dialogueDebug.js'
+import { gameModelContent } from '@/views/more/chatbox/text/stringLists.js'
 
 export const useGameBridgeStore = defineStore('gameBridge', () => {
   const status = ref('disconnected')
@@ -205,7 +206,9 @@ export const useGameBridgeStore = defineStore('gameBridge', () => {
     const revision = crypto.randomUUID()
     previewRevision = revision
     try {
-      const result = await connection.request('preview', { ...payload, revision }, 30000)
+      const content = gameModelContent(payload.content, payload.kind)
+      const theme = payload.theme && gameModelContent(payload.theme, 'theme')
+      const result = await connection.request('preview', { ...payload, content, theme, revision }, 30000)
       if (revision === previewRevision) previewing.value = true
       return result
     } catch (cause) { error.value = cause.message; throw cause }
@@ -242,8 +245,10 @@ export const useGameBridgeStore = defineStore('gameBridge', () => {
     debugError.value = ''
     debugStarting.value = true
     debugActive.value = true
-    try { return await connection.request('debug.start', { ...payload, session, version: 1 }, 30000) }
-    catch (cause) {
+    try {
+      const content = gameModelContent(payload.content, 'dialogue')
+      return await connection.request('debug.start', { ...payload, content, session, version: 1 }, 30000)
+    } catch (cause) {
       if (debugSession.value === session) { debugActive.value = false; debugError.value = cause.message }
       throw cause
     } finally { if (debugSession.value === session) debugStarting.value = false }
@@ -254,7 +259,8 @@ export const useGameBridgeStore = defineStore('gameBridge', () => {
     const session = debugSession.value
     debugSyncing.value = true
     try {
-      const result = await connection.request('debug.update', { ...payload, resourceId: debugFileId.value, session, version: ++debugVersion }, 30000)
+      const content = gameModelContent(payload.content, 'dialogue')
+      const result = await connection.request('debug.update', { ...payload, content, resourceId: debugFileId.value, session, version: ++debugVersion }, 30000)
       if (session === debugSession.value) debugError.value = ''
       return result
     } catch (cause) {

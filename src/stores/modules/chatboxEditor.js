@@ -1,7 +1,7 @@
 import { componentLabel } from '@/views/more/chatbox/text/textComponent.js'
 import { defineStore } from 'pinia'
 import { useGameBridgeStore } from './gameBridge.js'
-import { gameFileTree, gameFileRequest, isLegacyDialogueTextError } from '@/views/more/chatbox/bridge/gameFiles.js'
+import { gameFileTree, gameFileRequest, isLegacyDialogueTextError, writeGameFile } from '@/views/more/chatbox/bridge/gameFiles.js'
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import _ from 'lodash'
 import { Portrait } from '@/assets/more/chatbox/chatboxTheme.js'
@@ -521,11 +521,11 @@ export const useChatBoxEditorStore = defineStore(
           }
           const file = currentFile.value
           if (!bridge.connected) throw new Error('请先连接游戏')
-          const result = await bridge.request('files.write', {
+          const result = await writeGameFile(bridge.request, {
             ...gameFileRequest(file, bridge.serverSession), revision: file.revision, content: contentToSave,
-          }, 120000)
+          })
           Object.assign(file, result)
-          _savedSnapshot.value = contentToSave
+          if (currentFile.value === file) _savedSnapshot.value = contentToSave
           message.success(t('已保存到游戏并重载：{}', result.savePath))
           bridge.refresh().catch(() => {})
           return true

@@ -618,7 +618,7 @@
 <div type="info" data-type="admonition" data-admo-type="info">
   <div data-type="admonition-title">INFO</div>
   <div data-type="admonition-content">
-    <p>The web editor saves <code>command</code>, <code>condition</code>, event <code>value</code>, and <code>unlockCommand</code> as arrays of strings. Use the plus button to add an item. Enter one command per item, for example <code>"command": ["say A", "say B"]</code>. Opening an older file with <code>"say A;say B"</code> produces the same two rows.</p>
+    <p>The web editor displays <code>command</code>, <code>condition</code>, event <code>value</code>, and <code>unlockCommand</code> as lists of strings. Use the plus button to add one item or “Edit lines” to enter several at once. Servers that accept arrays save them as arrays. If an older server requires strings, the editor joins the items using the game’s rules before saving. Enter one command per item, for example <code>"command": ["say A", "say B"]</code>. Opening an older file with <code>"say A;say B"</code> produces the same two rows.</p>
 <p>The game separates commands and non-MVEL event arguments with semicolons. It concatenates conditions, unlock conditions, and MVEL event arguments directly. Include the spaces and punctuation those fragments need.</p>
   </div>
 </div>

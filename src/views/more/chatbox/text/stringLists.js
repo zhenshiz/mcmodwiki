@@ -41,3 +41,50 @@ export function joinStringList(value, key, eventType) {
   if (!Array.isArray(value) || !value.every(item => typeof item === 'string')) return value
   return stringListParts(value, key, eventType).join('')
 }
+
+// 文件和调试协议传 JSON 文本，预览协议传对象。只在副本上合并游戏模型中的字符串字段。
+export function gameModelContent(content, kind) {
+  const asText = typeof content === 'string'
+  const model = JSON.parse(asText ? content : JSON.stringify(content))
+  const list = value => Array.isArray(value) ? value : []
+  let changed = false
+
+  function merge(owner, key) {
+    const value = owner?.[key]
+    if (!Array.isArray(value)) return
+    const joined = joinStringList(value, key, owner.type)
+    if (typeof joined === 'string') {
+      owner[key] = joined
+      changed = true
+    }
+  }
+
+  function mergeEvents(component) {
+    for (const event of list(component?.renderEvents)) {
+      merge(event, 'condition')
+      merge(event, 'value')
+    }
+  }
+
+  if (kind === 'dialogue') {
+    for (const frames of Object.values(model?.dialogues ?? {})) {
+      for (const frame of list(frames)) {
+        merge(frame, 'command')
+        mergeEvents(frame)
+        mergeEvents(frame?.video)
+        for (const portrait of list(frame?.portrait)) mergeEvents(portrait)
+        for (const option of list(frame?.options)) {
+          merge(option, 'unlockCommand')
+          merge(option?.click, 'value')
+        }
+      }
+    }
+  } else if (kind === 'theme') {
+    for (const key of ['dialogBox', 'option', 'keyPrompt']) mergeEvents(model?.[key])
+    for (const portrait of Object.values(model?.portrait ?? {})) mergeEvents(portrait)
+    for (const button of list(model?.functionalButton)) mergeEvents(button)
+  }
+
+  if (!changed) return content
+  return asText ? JSON.stringify(model, null, 2) : model
+}
