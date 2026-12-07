@@ -71,8 +71,8 @@ const availableCount = computed(() => resources.value.filter((item) => item.rele
 const sevenDaysPending = computed(
   () => category.value === '7dtd' && !categoryResources.value.length,
 )
-const latestRelease = (item) =>
-  item.releases.find(
+const matchingReleases = (item) =>
+  item.releases.filter(
     (release) =>
       selectedVersion.value === 'all' ||
       release.gameVersions.some(
@@ -82,12 +82,13 @@ const latestRelease = (item) =>
 const filteredResources = computed(() => {
   const query = search.value.trim().toLocaleLowerCase()
   return categoryResources.value
-    .map((item) => ({ ...item, latestRelease: latestRelease(item) }))
+    .map((item) => ({ ...item, matchingReleases: matchingReleases(item) }))
     .filter((item) => {
-      if (selectedVersion.value !== 'all' && !item.latestRelease) return false
+      if (selectedVersion.value !== 'all' && !item.matchingReleases.length) return false
       if (!query) return true
       const text = [
         item.title,
+        item.author,
         item.description,
         categoryInfo(item.category).label,
         gameName(resourceGame(item)),
@@ -115,8 +116,8 @@ const selectCategory = (id) => {
     selectedVersion.value = 'all'
   }
 }
-const showDetails = (item) => {
-  selectedResource.value = item
+const showDetails = (item, releases = item.releases) => {
+  selectedResource.value = { ...item, releases }
   detailsVisible.value = true
 }
 const resetFilters = () => {
@@ -225,14 +226,18 @@ const resetFilters = () => {
             <h2>
               <button type="button" @click="showDetails(item)">{{ item.title }}</button>
             </h2>
+            <p v-if="item.author" class="resource-author">{{ t('作者 {}', [item.author]) }}</p>
             <p class="resource-description">{{ item.description }}</p>
             <div class="resource-tags">
               <span v-for="tag in item.tags" :key="tag" class="mc-tag">{{ tag }}</span>
             </div>
             <p class="resource-compatibility">
               <Icon icon="lucide:layers" width="15" />
-              <template v-if="item.latestRelease">{{
-                releaseCompatibility(item, item.latestRelease)
+              <template v-if="item.matchingReleases.length > 1">{{
+                t('{} 个下载版本', [item.matchingReleases.length])
+              }}</template>
+              <template v-else-if="item.matchingReleases.length">{{
+                releaseCompatibility(item, item.matchingReleases[0])
               }}</template>
               <template v-else>{{ t('适配信息随文件发布') }}</template>
             </p>
@@ -241,12 +246,20 @@ const resetFilters = () => {
               <Icon icon="lucide:arrow-up-right" width="15" />
             </RouterLink>
             <div class="resource-actions">
-              <a
-                v-if="item.latestRelease"
+              <button
+                v-if="item.matchingReleases.length > 1"
+                type="button"
                 class="download-link"
-                :href="downloadUrl(item.latestRelease.url)"
-                :download="item.latestRelease.filename"
-                :target="item.latestRelease.url.startsWith('https://') ? '_blank' : undefined"
+                @click="showDetails(item, item.matchingReleases)"
+              >
+                <Icon icon="lucide:download" width="16" />{{ t('选择下载版本') }}
+              </button>
+              <a
+                v-else-if="item.matchingReleases.length"
+                class="download-link"
+                :href="downloadUrl(item.matchingReleases[0].url)"
+                :download="item.matchingReleases[0].filename"
+                :target="item.matchingReleases[0].url.startsWith('https://') ? '_blank' : undefined"
                 rel="noopener noreferrer"
               >
                 <Icon icon="lucide:download" width="16" />{{ t('免费下载') }}
@@ -254,7 +267,12 @@ const resetFilters = () => {
               <span v-else class="pending-download"
                 ><Icon icon="lucide:clock-3" width="16" />{{ t('文件准备中') }}</span
               >
-              <button type="button" class="details-button" @click="showDetails(item)">
+              <button
+                v-if="item.matchingReleases.length <= 1"
+                type="button"
+                class="details-button"
+                @click="showDetails(item)"
+              >
                 {{ t('查看详情') }}<Icon icon="lucide:arrow-up-right" width="16" />
               </button>
             </div>
@@ -285,6 +303,9 @@ const resetFilters = () => {
 
     <Modal v-model:show="detailsVisible" :title="selectedResource?.title" width="720px">
       <div v-if="selectedResource" class="resource-detail">
+        <p v-if="selectedResource.author" class="resource-author">
+          {{ t('作者 {}', [selectedResource.author]) }}
+        </p>
         <p>{{ selectedResource.description }}</p>
         <section>
           <h3><Icon icon="lucide:download" width="18" />{{ t('下载版本') }}</h3>
@@ -343,6 +364,7 @@ const resetFilters = () => {
                 class="download-link"
                 :href="downloadUrl(release.url)"
                 :download="release.filename"
+                :aria-label="`${t('下载')} ${releaseCompatibility(selectedResource, release)}`"
                 :target="release.url.startsWith('https://') ? '_blank' : undefined"
                 rel="noopener noreferrer"
                 ><Icon icon="lucide:download" width="16" />{{ t('下载') }}</a
@@ -617,6 +639,12 @@ h1 {
 }
 .resource-body h2 button:hover {
   color: rgb(var(--ui-link));
+}
+.resource-author {
+  margin-bottom: 6px;
+  color: rgb(var(--ui-muted));
+  font-size: 12px;
+  font-weight: 650;
 }
 .resource-description {
   flex: 1;

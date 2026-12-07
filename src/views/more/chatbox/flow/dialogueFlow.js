@@ -1,3 +1,7 @@
+import { joinStringList, splitCommands, stringListParts } from '../text/stringLists.js'
+
+export { splitCommands } from '../text/stringLists.js'
+
 // 流程图由游戏 JSON 投影生成，路径始终指向原始 JSON，
 // 即使编辑器将选项或立绘包装成模型类也不例外。
 export const normalizeId = value => String(value || '').includes(':') ? String(value) : `minecraft:${value}`
@@ -51,25 +55,6 @@ function tokensOf(command, offset) {
     tokens.push({ value, start: start + offset, end: i + offset, quoted: text.startsWith('"') })
   }
   return tokens
-}
-
-// 与模组保持一致，SNBT 字符串、复合标签和列表内部的分号属于参数。
-export function splitCommands(value) {
-  const commands = []
-  let start = 0, depth = 0, quote = '', escaped = false
-  for (let i = 0; i < value.length; i++) {
-    const c = value[i]
-    if (quote) {
-      if (escaped) escaped = false
-      else if (c === '\\') escaped = true
-      else if (c === quote) quote = ''
-    } else if (c === '"' || c === "'") quote = c
-    else if ('{['.includes(c)) depth++
-    else if ('}]'.includes(c)) depth = Math.max(0, depth - 1)
-    else if (c === ';' && depth === 0) { commands.push(value.slice(start, i)); start = i + 1 }
-  }
-  commands.push(value.slice(start))
-  return commands
 }
 
 export function parseJumpCommands(value) {
@@ -130,7 +115,7 @@ export function analyzeDialogue(model, { fileId = '', theme = null, themeState =
     else add(source, text, 0, { ...extras, groupJump: true })
   }
   const commands = (value, source) => {
-    const parsed = parseJumpCommands(value)
+    const parsed = parseJumpCommands(joinStringList(value, source.path.at(-1)))
     for (const command of parsed) {
       if (command.unresolved) issue('dynamic-command', source)
       else if (command.delta !== undefined) {
@@ -152,13 +137,15 @@ export function analyzeDialogue(model, { fileId = '', theme = null, themeState =
       return
     }
     const context = { ...source, trigger: item.trigger, possible: true }
-    if (String(item.condition || '').startsWith('execute')) commands(item.condition, { ...context, path: [...source.path.slice(0, -1), 'condition'] })
-    if (type === 'JUMP') jump(item.value, context)
+    const condition = joinStringList(item.condition, 'condition')
+    if (typeof condition === 'string' && condition.startsWith('execute')) commands(condition, { ...context, path: [...source.path.slice(0, -1), 'condition'] })
+    const value = joinStringList(item.value, 'value', type)
+    if (type === 'JUMP') jump(value, context)
     if (type === 'GOTO_NEXT') {
       if (source.unknownContext) issue('dynamic-command', source)
-      else add(context, source.contextGroup ?? source.groupKey, (source.contextIndex ?? source.frameIndex) + (integer(item.value) ? Number(item.value) : 1), { relative: true })
+      else add(context, source.contextGroup ?? source.groupKey, (source.contextIndex ?? source.frameIndex) + (integer(value) ? Number(value) : 1), { relative: true })
     }
-    if (type === 'COMMAND') commands(item.value, context)
+    if (type === 'COMMAND') commands(value, context)
   }
   const events = (component, path, context, screen = false) => {
     component?.renderEvents?.forEach((item, index) => event(item, { ...context, path: [...path, 'renderEvents', index, 'value'], section: context.section || 'basic' }, screen))
@@ -171,7 +158,7 @@ export function analyzeDialogue(model, { fileId = '', theme = null, themeState =
       if (!frame || typeof frame !== 'object') { issue('invalid-frame', base, 'error'); return }
       const options = frame.options || []
       if (!Array.isArray(options)) { issue('invalid-options', base, 'error'); return }
-      if (!options.length) add({ ...base, path: [...base.path, 'next'], origin: 'sequence', readonly: true }, groupKey, frameIndex + 1, { implicit: true, possible: true })
+      if (!options.length && (frame.stayTick ?? 0) >= 0) add({ ...base, path: [...base.path, 'next'], origin: 'sequence', readonly: true }, groupKey, frameIndex + 1, { implicit: true, possible: true })
       options.forEach((option, index) => {
         const source = { ...base, path: [...base.path, 'options', index, 'next'], section: 'option', origin: 'option', optionIndex: index }
         if (!option || typeof option !== 'object') { issue('invalid-options', source, 'error'); return }
@@ -184,7 +171,8 @@ export function analyzeDialogue(model, { fileId = '', theme = null, themeState =
             contextGroup: nextLink.group, contextIndex: nextLink.index, unknownContext: nextLink.kind !== 'frame' })
           if (['COMMAND', 'GOTO_NEXT'].includes(type)) issue('option-event-order', source)
         }
-        if (String(option.unlockCommand || '').startsWith('execute')) commands(option.unlockCommand, { ...source, path: [...base.path, 'options', index, 'unlockCommand'], origin: 'condition' })
+        const unlock = joinStringList(option.unlockCommand, 'unlockCommand')
+        if (typeof unlock === 'string' && unlock.startsWith('execute')) commands(unlock, { ...source, path: [...base.path, 'options', index, 'unlockCommand'], origin: 'condition' })
       })
       if (frame.command) commands(frame.command, { ...base, path: [...base.path, 'command'], origin: 'command' })
       events(frame, base.path, { ...base, origin: 'event' }, true)
@@ -215,6 +203,31 @@ function replaceTokens(value, edits) {
   return value
 }
 
+// 指令位置以游戏拼接后的文本为准。把修改映射回原列表，以保留分段与书写格式。
+function editFieldText(field, edits) {
+  if (!Array.isArray(field.value)) return replaceTokens(field.value, edits)
+  const parts = stringListParts(field.value, field.key, field.owner.type)
+  const updated = replaceTokens(parts.join(''), edits)
+  const result = []
+  let start = 0
+  for (const [index, part] of parts.entries()) {
+    const end = start + part.length
+    const local = edits.filter(({ token }) => token.start < end && token.end > start)
+      .map(({ token, text }) => ({
+        token: { start: Math.max(0, token.start - start), end: Math.min(part.length, token.end - start) },
+        text: token.start < start ? '' : text
+      }))
+    const changed = replaceTokens(part, local)
+    if (changed || !local.length) {
+      const inferredSeparator = part !== field.value[index] && changed.endsWith(';')
+      result.push(inferredSeparator ? changed.slice(0, -1) : changed)
+    }
+    start = end
+  }
+  // 若一次编辑跨过了游戏补入的分号，一个列表项即可精确保留新文本。
+  return joinStringList(result, field.key, field.owner.type) === updated ? result : [updated]
+}
+
 // 先收集所有替换操作再修改原文；同一字段可能包含多个跳转，
 // 这些跳转的参数偏移都以同一份原文为准。
 function rewrite(model, analysis, edit) {
@@ -228,7 +241,10 @@ function rewrite(model, analysis, edit) {
     else field.next = result.text
     fields.set(id, field)
   })
-  for (const field of fields.values()) if (field.owner) field.owner[field.key] = field.next ?? replaceTokens(field.value, field.edits)
+  for (const field of fields.values()) if (field.owner) {
+    if (field.next === undefined) field.owner[field.key] = editFieldText(field, field.edits)
+    else field.owner[field.key] = Array.isArray(field.value) ? [field.next] : field.next
+  }
 }
 
 export function renameGroupReferences(model, oldKey, newKey, options) {
@@ -293,7 +309,7 @@ export function removeDialogueTransitions(model, links) {
     const eventPath = eventAt < 0 ? null : link.path.slice(0, eventAt + 2)
     const write = writes.get(id) || { ...field, path: link.path, eventPath, commands: new Set() }
     if (link.command) {
-      if (!Number.isInteger(link.command.commandIndex) || typeof field.value !== 'string') throw new Error('跳转来源已变化，请重新选择节点或连线')
+      if (!Number.isInteger(link.command.commandIndex) || typeof joinStringList(field.value, field.key, field.owner.type) !== 'string') throw new Error('跳转来源已变化，请重新选择节点或连线')
       write.commands.add(link.command.commandIndex)
       writes.set(id, write)
     } else if (link.origin === 'option') {
@@ -307,9 +323,27 @@ export function removeDialogueTransitions(model, links) {
   }
   for (const write of writes.values()) {
     if (write.commands.size) {
-      write.next = splitCommands(write.value).filter((_, index) => !write.commands.has(index)).join(';')
-      if (!write.next.trim()) {
-        write.next = ''
+      const text = joinStringList(write.value, write.key, write.owner.type)
+      const commands = splitCommands(text)
+      const edits = []
+      let offset = 0
+      let removalStart = null
+      for (const [index, command] of commands.entries()) {
+        const end = offset + command.length
+        if (write.commands.has(index)) {
+          removalStart ??= offset
+          if (!write.commands.has(index + 1)) {
+            const last = index === commands.length - 1
+            const start = last ? Math.max(0, removalStart - 1) : removalStart
+            edits.push({ token: { start, end: last ? end : end + 1 }, text: '' })
+            removalStart = null
+          }
+        }
+        offset = end + 1
+      }
+      write.next = editFieldText(write, edits)
+      if (!joinStringList(write.next, write.key, write.owner.type).trim()) {
+        write.next = Array.isArray(write.value) ? [] : ''
         // 删除唯一条件时同时删除所属事件，
         // 避免剩余动作变成无条件执行。
         if (write.eventPath) removals.set(JSON.stringify(write.eventPath), write.eventPath)
@@ -321,7 +355,7 @@ export function removeDialogueTransitions(model, links) {
   if (eventRemovals.some(field => !Array.isArray(field.owner) || !field.value)) throw new Error('跳转来源已变化，请重新选择节点或连线')
   for (const write of writes.values()) {
     if (write.eventPath && removals.has(JSON.stringify(write.eventPath))) continue
-    if (write.clearClick) { write.owner.type = ''; write.owner.value = '' }
+    if (write.clearClick) { write.owner.type = ''; write.owner.value = [] }
     else write.owner[write.key] = write.next
   }
   // 同一数组中的事件按索引倒序删除，避免后续路径偏移。

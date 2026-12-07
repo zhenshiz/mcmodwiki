@@ -15,13 +15,13 @@ import MarkDownReadOnly from '@/components/markdown/MarkDownReadOnly.vue'
 import { t } from '@/languages/index.js'
 import { shortcutUtil } from '@/utils/shortcutUtil.js'
 import GameConnection from './GameConnection.vue'
+import { CHATBOX_VERSION } from '@/assets/info/mod.js'
 
 const store = useChatBoxEditorStore()
 const pageStore = usePageStore()
 const prompt = usePrompt()
 const message = useMessage()
 
-const chatBoxVersion = '1.1.3'
 const primaryKey = shortcutUtil.getPrimaryModifierKeyLabel()
 const saveShortcutLabel = `${shortcutUtil.getPrimaryModifierKeyLabel()}+S`
 
@@ -194,7 +194,7 @@ const handleSave = async () => {
           <div class="text-xs text-ui-muted mb-2">{{ t('关于 ChatBox Editor') }}</div>
           <div class="text-[10px] text-ui-muted">
             {{ t('这是一个用于 Minecraft ChatBox Mod 的可视化配置编辑器。') }}
-            <br>{{ t('编辑器对应模组版本v{}', chatBoxVersion) }}
+            <br>{{ t('编辑器对应模组版本v{}', CHATBOX_VERSION) }}
           </div>
         </div>
       </Dropdown>

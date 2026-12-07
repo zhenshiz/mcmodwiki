@@ -24,6 +24,7 @@ import {
   DialogueReplacePortrait,
   DialogueVideo
 } from '@/assets/more/chatbox/chatboxDialogues.js'
+import { toStringList } from '../../text/stringLists.js'
 import { formatUtil } from '@/utils/formatUtil.js'
 
 const PORTRAIT_MIGRATION_MAP = {
@@ -31,21 +32,17 @@ const PORTRAIT_MIGRATION_MAP = {
   'selectTexture': 'hoverTexture'
 }
 
-export const themeService = {
-  /**
-   * 辅助方法：实例化渲染事件列表
-   * @param {Array} rawEvents JSON 中的原始事件数组
-   * @param {Class} EventClass 要实例化的主题渲染事件类
-   */
-  _hydrateRenderEvents(rawEvents, EventClass) {
-    if (!Array.isArray(rawEvents)) return []
-    return rawEvents.map((evtData) => {
-      const evt = new EventClass()
-      Object.assign(evt, evtData)
-      return evt
-    })
-  },
+function hydrateRenderEvents(rawEvents, EventClass = BaseRenderEvent) {
+  if (!Array.isArray(rawEvents)) return []
+  return rawEvents.map(data => {
+    const event = Object.assign(new EventClass(), data)
+    event.condition = toStringList(event.condition, 'condition')
+    event.value = toStringList(event.value, 'value', event.type)
+    return event
+  })
+}
 
+export const themeService = {
   /**
    * 将 JSON 字符串解析为 ChatBoxTheme 实例 (Hydration)
    */
@@ -64,7 +61,7 @@ export const themeService = {
       if (jsonContent.dialogBox) {
         model.dialogBox = new DialogBox()
         Object.assign(model.dialogBox, jsonContent.dialogBox)
-        model.dialogBox.renderEvents = this._hydrateRenderEvents(
+        model.dialogBox.renderEvents = hydrateRenderEvents(
           jsonContent.dialogBox.renderEvents,
           ThemeRenderEvent,
         )
@@ -73,7 +70,7 @@ export const themeService = {
       if (jsonContent.option) {
         model.option = new Option()
         Object.assign(model.option, jsonContent.option)
-        model.option.renderEvents = this._hydrateRenderEvents(
+        model.option.renderEvents = hydrateRenderEvents(
           jsonContent.option.renderEvents,
           ThemeRenderEvent,
         )
@@ -82,7 +79,7 @@ export const themeService = {
       if (jsonContent.keyPrompt) {
         model.keyPrompt = new KeyPrompt()
         Object.assign(model.keyPrompt, jsonContent.keyPrompt)
-        model.keyPrompt.renderEvents = this._hydrateRenderEvents(
+        model.keyPrompt.renderEvents = hydrateRenderEvents(
           jsonContent.keyPrompt.renderEvents,
           ThemeRenderEvent,
         )
@@ -92,7 +89,7 @@ export const themeService = {
         model.functionalButton = jsonContent.functionalButton.map((btnData) => {
           const btn = new FunctionButton()
           Object.assign(btn, btnData)
-          btn.renderEvents = this._hydrateRenderEvents(btnData.renderEvents, ThemeRenderEvent)
+          btn.renderEvents = hydrateRenderEvents(btnData.renderEvents, ThemeRenderEvent)
           return btn
         })
       }
@@ -144,7 +141,7 @@ export const themeService = {
             })
           }
 
-          p.renderEvents = this._hydrateRenderEvents(val.renderEvents, ThemePortraitRenderEvent)
+          p.renderEvents = hydrateRenderEvents(val.renderEvents, ThemePortraitRenderEvent)
 
           model.portrait[key] = p
         }
@@ -167,18 +164,6 @@ export const themeService = {
 
 export const dialogueService = {
   /**
-   * 辅助方法：实例化对话或立绘的渲染事件列表
-   */
-  _hydrateRenderEvents(rawEvents, EventClass = BaseRenderEvent) {
-    if (!Array.isArray(rawEvents)) return []
-    return rawEvents.map((evtData) => {
-      const evt = new EventClass()
-      Object.assign(evt, evtData)
-      return evt
-    })
-  },
-
-  /**
    * 解析 JSON 字符串为 ChatBoxDialogues 实例
    */
   parseDialogue(jsonString) {
@@ -197,6 +182,7 @@ export const dialogueService = {
             const frame = new DialogueFrame()
 
             Object.assign(frame, frameData)
+            frame.command = toStringList(frame.command, 'command')
 
             if (frameData.dialogBox) {
               frame.dialogBox = new DialogueDialogBox()
@@ -207,7 +193,7 @@ export const dialogueService = {
             if (frameData.video) {
               frame.video = new DialogueVideo()
               Object.assign(frame.video, frameData.video)
-              frame.video.renderEvents = this._hydrateRenderEvents(frameData.video.renderEvents)
+              frame.video.renderEvents = hydrateRenderEvents(frameData.video.renderEvents)
             }
 
             if (Array.isArray(frameData.options)) {
@@ -215,7 +201,9 @@ export const dialogueService = {
               frame.options.options = frameData.options.map((opt) => {
                 const instance = new DialogueOption()
                 Object.assign(instance, opt)
+                instance.unlockCommand = toStringList(instance.unlockCommand, 'unlockCommand')
                 instance.click = Object.assign(new Click(), opt.click || {})
+                instance.click.value = toStringList(instance.click.value, 'value', instance.click.type)
                 delete instance.renderEvents
                 return instance
               })
@@ -236,7 +224,7 @@ export const dialogueService = {
                     p.attachment = pData.attachment.map(data => Object.assign(new Attachment(), data))
                   }
                   if (Array.isArray(pData.renderEvents)) {
-                    p.renderEvents = this._hydrateRenderEvents(pData.renderEvents, PortraitRenderEvent)
+                    p.renderEvents = hydrateRenderEvents(pData.renderEvents, PortraitRenderEvent)
                   }
                   return p
                 }
@@ -244,7 +232,7 @@ export const dialogueService = {
             }
 
             if (Array.isArray(frameData.renderEvents)) {
-              frame.renderEvents = this._hydrateRenderEvents(frameData.renderEvents)
+              frame.renderEvents = hydrateRenderEvents(frameData.renderEvents)
             }
 
             return frame

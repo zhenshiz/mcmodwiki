@@ -10,6 +10,7 @@ import defaultImage from '@/assets/defaultImage.png'
 import { t } from '@/languages/index.js'
 
 const EMPTY_MORE_UTIL = () => []
+export const CHATBOX_VERSION = '1.1.6.3'
 
 const availableHere = {
   CURSE_FORGE: {
@@ -64,7 +65,7 @@ export const modList = () => {
         }
       ],
       moreUtil: () => [moreUtilList()[0]],
-      modVersion: '1.1.5'
+      modVersion: CHATBOX_VERSION
     },
     {
       lang: 'ViScriptShop',

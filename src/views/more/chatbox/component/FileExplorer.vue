@@ -68,7 +68,7 @@ const copySelectedPath = async () => {
       class="px-3 py-2 text-xs font-bold uppercase tracking-wider bg-ui-bg text-ui-muted flex justify-between items-center border-b border-ui-line">
       <span>{{ t('游戏文件') }}</span>
 
-      <button type="button" :disabled="!bridge.connected || bridge.syncing" :title="t('刷新游戏文件')" :aria-label="t('刷新游戏文件')" @click="bridge.refresh().catch(() => {})">
+      <button type="button" :disabled="!bridge.connected || bridge.syncing" :title="t('刷新游戏文件')" :aria-label="t('刷新游戏文件')" @click="bridge.refreshGameData()">
         <Icon icon="lucide:refresh-cw" width="14" :class="{ 'animate-spin': bridge.syncing }" />
       </button>
     </div>

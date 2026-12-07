@@ -43,10 +43,6 @@ async function stop() {
   catch (error) { message.error(t(error.message)) }
 }
 
-async function refresh() {
-  try { await bridge.refresh() }
-  catch (error) { message.error(t(error.message)) }
-}
 </script>
 
 <template>
@@ -87,7 +83,7 @@ async function refresh() {
         </label>
         <div v-if="translationKey" class="bg-ui-inset border border-ui-line p-3 break-words">{{ editor.getTranslatableLabel(translationKey) }}</div>
         <div class="flex flex-wrap gap-2">
-          <Button :disabled="bridge.syncing || busy" @click="refresh">{{ bridge.syncing ? t('正在同步…') : t('刷新游戏数据') }}</Button>
+          <Button :disabled="bridge.syncing || busy" @click="bridge.refreshGameData()">{{ bridge.syncing ? t('正在同步…') : t('刷新游戏数据') }}</Button>
           <Button :disabled="!editor.currentModel || busy || bridge.syncing" @click="preview">{{ t('游戏内预览') }}</Button>
           <Button @click="bridge.disconnect()">{{ t('断开连接') }}</Button>
         </div>

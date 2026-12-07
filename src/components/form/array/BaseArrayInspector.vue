@@ -79,6 +79,7 @@ const onDragEnd = () => {
         {{ label }} <span class="text-[10px] opacity-60">({{ safeList.length }})</span>
       </span>
       <button
+        type="button" :title="t('添加一项')" :aria-label="t('添加一项')"
         class="text-ui-muted hover:text-green-500 dark:hover:text-green-400 transition-colors"
         @click="handleAdd"
       >

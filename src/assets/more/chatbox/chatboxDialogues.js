@@ -36,7 +36,7 @@ export class Click extends AutoClean {
   constructor() {
     super()
     this.type = ''
-    this.value = ''
+    this.value = []
   }
 
   static {
@@ -46,11 +46,11 @@ export class Click extends AutoClean {
       props: { options: eventType.values() }
     })
     Click.defineField('value', {
-      label: t('事件参数'), type: EditorTypes.INPUT,
+      label: t('事件参数'), type: EditorTypes.STRING_ARR, props: { multiline: true },
       showIf: model => !['PLAY_SOUND', 'PLAY_VOICE', 'STOP_SOUND'].includes(String(model.type).toUpperCase())
     })
     Click.defineField('sound_value', {
-      modelKey: 'value', label: t('事件参数'), type: EditorTypes.AUTOCOMPLETE,
+      modelKey: 'value', label: t('事件参数'), type: EditorTypes.STRING_ARR,
       props: { dataSource: autoCompleteDataSources.SOUND },
       showIf: model => ['PLAY_SOUND', 'PLAY_VOICE', 'STOP_SOUND'].includes(String(model.type).toUpperCase())
     })
@@ -63,7 +63,7 @@ export class DialogueOption extends AutoClean {
     super()
     this.text = ''
     this.isLock = false
-    this.unlockCommand = ''
+    this.unlockCommand = []
     this.next = ''
     this.tooltip = ''
 
@@ -79,7 +79,8 @@ export class DialogueOption extends AutoClean {
     DialogueOption.defineField('isLock', { label: t('是否锁定'), type: EditorTypes.SWITCH })
     DialogueOption.defineField('unlockCommand', {
       label: t('解锁指令'),
-      type: EditorTypes.INPUT,
+      type: EditorTypes.STRING_ARR,
+      props: { multiline: true },
       tips: t('例如: execute if score @s ...')
     })
     DialogueOption.defineField('next', {
@@ -134,6 +135,8 @@ export class DialogueVideo extends Component {
     this.canControl = true
     this.canSkip = true
     this.loop = false
+    this.removeOnEnd = true
+    this.removeOnNext = true
   }
 
   static {
@@ -145,6 +148,8 @@ export class DialogueVideo extends Component {
     DialogueVideo.defineField('canControl', { label: t('允许控制'), type: EditorTypes.SWITCH })
     DialogueVideo.defineField('canSkip', { label: t('允许跳过'), type: EditorTypes.SWITCH })
     DialogueVideo.defineField('loop', { label: t('循环播放'), type: EditorTypes.SWITCH })
+    DialogueVideo.defineField('removeOnEnd', { label: t('播放结束时移除视频'), type: EditorTypes.SWITCH })
+    DialogueVideo.defineField('removeOnNext', { label: t('进入下一句时移除视频'), type: EditorTypes.SWITCH })
   }
 }
 
@@ -253,7 +258,7 @@ export class DialogueFrame extends AutoClean {
     this.sound = ''
     this.bgm = ''
     this.stayTick = 0
-    this.command = null
+    this.command = []
     this.backgroundImage = null
 
     this.clearOldPortrait = true
@@ -275,9 +280,15 @@ export class DialogueFrame extends AutoClean {
     DialogueFrame.defineField('stayTick', {
       label: t('强制玩家在该对话停留时长'),
       type: EditorTypes.NUMBER_INPUT,
-      props: { min: 0 }
+      props: { min: -2147483648, max: 2147483647, precision: 0 },
+      tips: t('单位为游戏刻。0 表示无需等待，正数为最短等待时间。填负数（如 -1）可阻止点击空白处进入下一句，仍可通过选项或立绘的点击事件跳转。')
     })
-    DialogueFrame.defineField('command', { label: t('执行指令'), type: EditorTypes.INPUT })
+    DialogueFrame.defineField('command', {
+      label: t('执行指令'),
+      type: EditorTypes.STRING_ARR,
+      props: { multiline: true },
+      tips: t('每项填写一条指令，按列表顺序执行。')
+    })
     DialogueFrame.defineField('backgroundImage', {
       label: t('背景图片'),
       type: EditorTypes.AUTOCOMPLETE,
@@ -318,6 +329,7 @@ export class ChatBoxDialogues extends AutoClean {
     this.isEsc = true
     this.isPause = true
     this.isHistoricalSkip = true
+    this.hideGui = false
     this.isScreen = null
     this.theme = null
     this.animationFPS = 60
@@ -339,6 +351,11 @@ export class ChatBoxDialogues extends AutoClean {
     ChatBoxDialogues.defineField('isHistoricalSkip', {
       label: t('允许历史回溯'),
       type: EditorTypes.SWITCH
+    })
+    ChatBoxDialogues.defineField('hideGui', {
+      label: t('对话时隐藏 HUD'),
+      type: EditorTypes.SWITCH,
+      tips: t('打开对话时隐藏游戏 HUD，关闭对话后恢复之前的显示状态。')
     })
     ChatBoxDialogues.defineField('isScreen', { label: t('是否为屏幕主题'), type: EditorTypes.SWITCH })
     ChatBoxDialogues.defineField('theme', {

@@ -32,9 +32,9 @@ export class BaseRenderEvent extends AutoClean {
   constructor() {
     super()
     this.trigger = renderEventTrigger().start
-    this.condition = ''
+    this.condition = []
     this.type = ''
-    this.value = ''
+    this.value = []
   }
 
   toJSON() {
@@ -53,8 +53,10 @@ export class BaseRenderEvent extends AutoClean {
       }
     })
     BaseRenderEvent.defineField('condition', {
+      tips: t('各项会直接拼接，请保留表达式需要的空格和分号。'),
       label: t('事件触发条件'),
-      type: EditorTypes.INPUT,
+      type: EditorTypes.STRING_ARR,
+      props: { multiline: true },
     })
     BaseRenderEvent.defineField('type', {
       label: t('事件类型'),
@@ -65,11 +67,11 @@ export class BaseRenderEvent extends AutoClean {
     })
     BaseRenderEvent.defineField('value', {
       label: t('事件参数'),
-      type: EditorTypes.INPUT,
+      type: EditorTypes.STRING_ARR, props: { multiline: true },
       showIf: hideIn('PLAY_SOUND', 'PLAY_VOICE', 'STOP_SOUND')
     })
     BaseRenderEvent.defineField('sound_value', {
-      modelKey: 'value', label: t('事件参数'), type: EditorTypes.AUTOCOMPLETE,
+      modelKey: 'value', label: t('事件参数'), type: EditorTypes.STRING_ARR,
       props: { dataSource: autoCompleteDataSources.SOUND },
       showIf: showOnlyIn('PLAY_SOUND', 'PLAY_VOICE', 'STOP_SOUND')
     })
@@ -471,7 +473,7 @@ export class KeyPrompt extends Component {
       props: { dataSource: autoCompleteDataSources.TEXTURE, placeholder: 'chatbox:textures/gui/dialogue.png' }
     })
 
-    KeyPrompt.excludeFields(['width', 'height', 'angle', 'opacity', 'brightness'])
+    KeyPrompt.excludeFields(['width', 'height', 'angle'])
   }
 }
 

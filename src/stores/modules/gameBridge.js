@@ -1,5 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
+import { useMessage } from '@/components/register/useMessage.js'
+import { t } from '@/languages'
 import { acceptsPreviewFrame } from '@/views/more/chatbox/bridge/previewFrames.js'
 import { EditorConnection, EDITOR_PROTOCOL } from '@/views/more/chatbox/bridge/EditorConnection.js'
 import { acceptsDebugState, sameDebugPosition } from '@/views/more/chatbox/bridge/dialogueDebug.js'
@@ -26,6 +28,8 @@ export const useGameBridgeStore = defineStore('gameBridge', () => {
   let imageGeneration = 0
   let refreshTimer
   let refreshPromise
+  let refreshIncludesReload = false
+  let canReloadDataPacks = false
   let activeImages = 0
   const imageQueue = []
 
@@ -66,21 +70,44 @@ export const useGameBridgeStore = defineStore('gameBridge', () => {
     onClose: () => { disconnect(); error.value = '游戏连接已断开，编辑内容已保留' },
   })
 
-  async function refresh() {
-    if (refreshPromise) return refreshPromise
+  async function refresh(reloadDataPacks = false) {
     const current = epoch
+    if (refreshPromise) {
+      if (!reloadDataPacks || refreshIncludesReload) return refreshPromise
+      await refreshPromise
+      if (current === epoch) return refresh(true)
+      return
+    }
+    refreshIncludesReload = reloadDataPacks
     invalidateImages()
     syncing.value = true
-    refreshPromise = Promise.all([connection.request('snapshot', {}, 60000), connection.request('files.list', {}, 60000)]).then(([data, catalog]) => {
+    refreshPromise = (async () => {
+      if (reloadDataPacks && canReloadDataPacks) {
+        await connection.request('files.reload', { serverSession: serverSession.value }, 120000)
+        if (current !== epoch) return
+      }
+      const [data, catalog] = await Promise.all([connection.request('snapshot', {}, 60000), connection.request('files.list', {}, 60000)])
       if (current !== epoch) return
       if (data.protocol !== EDITOR_PROTOCOL || !data.registries || !data.translations || !Array.isArray(catalog.files) || !catalog.serverSession) throw new Error('游戏连接协议不兼容')
       snapshot.value = data
       files.value = catalog.files
       serverSession.value = catalog.serverSession
+      canReloadDataPacks = catalog.canReloadDataPacks === true
       error.value = ''
-    }).catch((cause) => { if (current === epoch) error.value = cause.message; throw cause })
+    })().catch((cause) => { if (current === epoch) error.value = cause.message; throw cause })
       .finally(() => { if (current === epoch) { syncing.value = false; refreshPromise = null } })
     return refreshPromise
+  }
+
+  async function refreshGameData() {
+    const current = epoch
+    const message = useMessage()
+    try {
+      await refresh(true)
+      if (current === epoch && !canReloadDataPacks) message.info(t('已读取游戏清单。当前服务端需先在游戏中执行 /reload，再刷新才能看到新增文件。'))
+    } catch (cause) {
+      if (current === epoch) message.error(t(cause.message))
+    }
   }
 
   async function connect(address, token) {
@@ -105,6 +132,7 @@ export const useGameBridgeStore = defineStore('gameBridge', () => {
     status.value = 'disconnected'
     snapshot.value = null
     serverSession.value = ''
+    canReloadDataPacks = false
     previewing.value = false
     previewRevision = ''
     streamFrame.value = null
@@ -244,6 +272,6 @@ export const useGameBridgeStore = defineStore('gameBridge', () => {
 
   return { status, error, snapshot, files, serverSession, images, imageErrors, connected, previewing, streamFrame, syncing,
     debugActive, debugStarting, debugSyncing, debugState, debugHistory, debugSession, debugFileId, debugError, startDebug, updateDebug, stopDebug,
-    connect, disconnect, refresh, options, ensureImage, imageKey, imageUrl, preview, movePreview, seekAnimation, stopPreview,
+    connect, disconnect, refresh, refreshGameData, options, ensureImage, imageKey, imageUrl, preview, movePreview, seekAnimation, stopPreview,
     request: (type, payload, timeout) => connection.request(type, payload, timeout) }
 })

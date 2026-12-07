@@ -1,6 +1,6 @@
-<h2 id="the-renderevents-component-renders-events" data-toc-id="the-renderevents-component-renders-events">The RenderEvents component renders events</h2>
+<h1 id="the-renderevents-component-renders-events" data-toc-id="the-renderevents-component-renders-events">The RenderEvents component renders events</h1>
 <p>Component rendering events are advanced features that trigger custom event effects during dialogue playback at specific moments during component rendering, such as playing sound effects, executing commands, hiding or showing specific components, and so on.</p>
-<p><code>renderEvents</code>It can be used as a parameter for a conversation or defined under any component. If used as a parameter in a dialogue, the event will only be triggered when jumping to that dialogue.</p>
+<p>A dialogue line can run its own <code>renderEvents</code> on <code>start</code> or <code>tick</code>. Components such as portraits and dialog boxes have their own event lists and triggers.</p>
 <p>Let's first look at a configuration that only appears after the dialog box text is displayed (in the topic file):</p><pre language="json" isclosed="false"><code class="language-json">  "option": {
     "texture": "chatbox:textures/options/default_no_checked_option.png",
     "selectTexture": "chatbox:textures/options/default_checked_option.png",
@@ -15,10 +15,10 @@
     "alignX": "left", "alignY": "bottom", "lineWidth": 70, "width": 100, "height": 40,
     "nameX": 20, "nameY": 10, "textX": 20, "textY": 15,
     "renderEvents": [
-      {"trigger": "end", "condition": "", "type": "show", "value": "@Options"}
+      {"trigger": "end", "condition": [], "type": "show", "value": ["@Options"]}
     ]
   }</code></pre>
-<p>Component rendering events are also an array, with each event containing 3 fields:</p>
+<p>Each entry in the <code>renderEvents</code> array can have four fields.</p>
 <ul>
   <li>
     <p><code>trigger</code>: The timing of triggering the event includes the following:</p>
@@ -116,7 +116,7 @@
       </li>
       <li>
         <p>
-          <code>hide</code>: Hides specific components, can be used<code>;</code>Separate multiple components. If one were to arrange the arguments<code>@</code>At the beginning, all related components are hidden; otherwise, the character with the specified ID is hidden.<code>@s</code>Pointing to the component itself,<code>@portraits</code>Pointing to all the illustrations,<code>@options</code>Pointing to all options,<code>@buttons</code>Pointing to all the keys,<code>@dialog</code>Pointing to text boxes,<code>@video</code>Pointing to the video.
+          <code>hide</code>: Hides components. Enter each target as a separate item in the <code>value</code> array, for example <code>["@s", "@options"]</code>. If one were to arrange the arguments<code>@</code>At the beginning, all related components are hidden; otherwise, the character with the specified ID is hidden.<code>@s</code>Pointing to the component itself,<code>@portraits</code>Pointing to all the illustrations,<code>@options</code>Pointing to all options,<code>@buttons</code>Pointing to all the keys,<code>@dialog</code>Pointing to text boxes,<code>@video</code>Pointing to the video.
         </p>
       </li>
       <li>
@@ -164,27 +164,27 @@
 <p></p>
 <p>Example: Add two portraits, start with only one display, click to switch to the other, click again to switch back (two different formats are used in the dialog file).</p><pre language="json" isclosed="false"><code class="language-json">{
   "renderEvents": [
-    {"trigger": "start", "type": "hide", "value": "portrait2"}
+    {"trigger": "start", "type": "hide", "value": ["portrait2"]}
   ],
   "注释": "如果 portrait2 的 hidden 字段被设置为 true ，就无需上面的 hide 事件",
   "portrait": [
     {
       "id": "portrait1",
       "renderEvents": [
-        {"trigger": "click", "type": "hide", "value": "@s"},
-        {"trigger": "click", "type": "show", "value": "portrait2"}
+        {"trigger": "click", "type": "hide", "value": ["@s"]},
+        {"trigger": "click", "type": "show", "value": ["portrait2"]}
       ]
     },
     {
       "id": "portrait2",
       "renderEvents": [
-        {"trigger": "click", "type": "replace", "value": "portrait1"}
+        {"trigger": "click", "type": "replace", "value": ["portrait1"]}
       ]
     }
   ]
 }</code></pre>
-<h3 id="use-kubejs-to-define-new-event-types" data-toc-id="use-kubejs-to-define-new-event-types">Use KubeJS to define new event types
-</h3><pre language="javascript" isclosed="false"><code class="language-javascript">//server_script
+<h2 id="use-kubejs-to-define-new-event-types" data-toc-id="use-kubejs-to-define-new-event-types">Use KubeJS to define new event types
+</h2><pre language="javascript" isclosed="false"><code class="language-javascript">//server_script
 
 //你可以在服务端任意事件中添加对话组件渲染事件，比如我这里用的是服务端载入事件
 ServerEvents.loaded(event =&gt; {
@@ -215,9 +215,7 @@ ServerEvents.loaded(event =&gt; {
         <p>Component rendering events start as option click events, which initially only serve as command execution effects.</p>
       </li>
       <li>
-        <p>
-          Options are basically portraits with several convenient parameters; as long as you want to write, the portrait can be used as an option. Because the click event in the option is actually triggered at the time of the event<code>click</code>The component rendering event, the option jump dialogue is also that is<code>jump</code>Component of the type renders events.
-        </p>
+        <p>To use a portrait as a choice, set the line’s <code>stayTick</code> to <code>-1</code> and add a <code>jump</code> event with a <code>click</code> trigger to the portrait. Put the target group name in the <code>value</code> array. See the <a href="?file=&quot;Introduction&quot;#using-a-portrait-as-a-choice">portrait choice example</a>.</p>
       </li>
       <li>
         <p>
