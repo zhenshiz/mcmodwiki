@@ -85,26 +85,19 @@
     <div type="important" data-type="admonition" data-admo-type="important">
       <div data-type="admonition-title">IMPORTANT</div>
       <div data-type="admonition-content">
-        <p>This feature requires the<a href="https://modrinth.com/mod/watermedia" target="_blank"
-            rel="noopener noreferrer nofollow">WATERMeDIA</a>mod to be installed in order to work!<s>The development environment uses version 2.1.25, </s><strong><s>Do not use Watermedia version 3.x!</s></strong>
-        </p>
-        <p>
-          After mod version 1.1.5, <strong>both</strong>watermedia 2.1.25 and 3.0.0.23 are compatible, and you can install either version as needed.<strong>MC 26.1 and above only support version 3.0.0.23!</strong>
-        </p>
+        <p>Video playback requires ApricityMedia or a compatible version of <a href="https://modrinth.com/mod/watermedia" target="_blank" rel="noopener noreferrer nofollow">WATERMeDIA</a> 3.x. ChatBox uses ApricityMedia when both are installed.</p>
       </div>
     </div>
     <ul>
       <li>
         <p>
-          <strong>Video URL</strong>: Required, <strong>note that it must be wrapped in double quotes</strong>. You can directly fill in the url of an online video (provided watermedia supports it, e.g.<code>&quot;https://www.bilibili.com/video/BV1vs411W7iK&quot;</code>. In particular, for Bilibili videos you can directly fill in<code>BV1vs411W7iK</code>), or the path of a local file. It can be an absolute path (e.g.<code>&quot;D:/games/MC/.minecraft/versions/1.21.1/resourcepacks/video.mp4&quot;</code>), or a relative path starting from the current game version root directory (the path above can be written as<code>&quot;resourcepacks/video.mp4&quot;</code>); using a relative path is recommended.<strong>Note in particular that if the watermedia version is 2.x, the full path must not contain Chinese characters!</strong>
+          <strong>Video URL</strong>: Required, <strong>note that it must be wrapped in double quotes</strong>. You can directly fill in the url of an online video (for example, <code>&quot;https://www.bilibili.com/video/BV1vs411W7iK&quot;</code>. In particular, for Bilibili videos you can directly fill in<code>BV1vs411W7iK</code>), or the path of a local file. It can be an absolute path (e.g.<code>&quot;D:/games/MC/.minecraft/versions/1.21.1/resourcepacks/video.mp4&quot;</code>), or a relative path starting from the current game version root directory (the path above can be written as<code>&quot;resourcepacks/video.mp4&quot;</code>); using a relative path is recommended.
         </p>
       </li>
     </ul>
     <ul>
       <li>
-        <p>
-          The json text parameter is written basically the same as the dialogue text json; the only special part is an extra<code>title</code>parameter, and <strong>here in the command you must pay strict attention to the format yourself</strong>. See the later introduction for the full list of parameters. Only one example is given here, and you can test the effect yourself:<code>/chatbox playVideo &quot;BV1vs411W7iK&quot; true true {&quot;title&quot;:&quot;天ノ弱&quot;, &quot;x&quot;:&quot;25&quot;, &quot;y&quot;:&quot;25&quot;, &quot;width&quot;:&quot;50&quot;, &quot;height&quot;:&quot;50&quot;}</code>
-        </p>
+        <p>The final argument uses the <a href="#video">video settings</a> and accepts an optional <code>title</code> text component. For example, <code>/chatbox playVideo "BV1vs411W7iK" true true {"title":{"text":"天ノ弱","color":"red","bold":true},"x":25,"y":25,"width":50,"height":50}</code>.</p>
       </li>
     </ul>
   </li>
@@ -114,7 +107,7 @@
 <p>
   The file path for the dialog box topic is<code>data/&lt;命名空间&gt;/chatbox/theme/&lt;文件名&gt;.json</code>, the file path of the dialog text is <code>data/&lt;命名空间&gt;/chatbox/dialogues/&lt;文件名&gt;.json</code>。
   All these documents can be approved<code>/reload</code>command to reload, and after reloading, it jumps to a new dialogue line that takes effect.</p>
-<h1 id="package-writing" data-toc-id="package-writing">Package writing</h1>
+<h2 id="package-writing" data-toc-id="package-writing">Package writing</h2>
 <p>You can find it in the jar package of this mod<a
     href="https://github.com/zhenshiz/chatbox/tree/1.21/src/main/resources/data/test/chatbox"
     target="_blank" rel="noopener noreferrer nofollow">Data pack example</a>Reference and study.</p>
@@ -134,7 +127,7 @@
 <p>
   Next, I'll introduce two types of data packs. Before that, you need to understand the three requirements for the fields: required (must be filled; missing it may cause the game to crash), recommended (not filling in won't cause the game crash, but in certain situations it might help meet your needs), and optional (the mod provides default values or extension features, so it's fine if you don't fill them in).
 </p>
-<h2 id="dialogue-topic" data-toc-id="dialogue-topic">Dialogue Topic</h2>
+<h3 id="dialogue-topic" data-toc-id="dialogue-topic">Dialogue Topic</h3>
 <p>The infrastructure is as follows:</p><pre language="json" isclosed="false"><code class="language-json">{
   "portrait": {},
   "option": {},
@@ -143,10 +136,8 @@
   "keyPrompt": {},
   "customAnimation": {}
 }</code></pre>
-<h3 id="components" data-toc-id="components">Components</h3>
-<p>
-  What are components? Everything you see in the dialog interface of this mod is a component, including dialog boxes, options, chat history buttons, portraits, etc., all inheriting component attributes, so they share the same basic parameter types (such as position, size, etc.). The basic parameters of components serve exactly the same function. After a unified introduction here, the following content will focus only on parameters unique to different components.
-</p>
+<h4 id="components" data-toc-id="components">Components</h4>
+<p>The dialog box, options, history button, and portraits are all interface components. They share the position and size settings described here. For dialogue content and formatting, see <a href="#text-components">Text components</a>.</p>
 <p>The basic parameters of the components are as follows:</p>
 <ul>
   <li>
@@ -217,7 +208,7 @@
     </p>
   </div>
 </div>
-<h3 id="character-illustration" data-toc-id="character-illustration">Character illustration</h3>
+<h4 id="character-illustration" data-toc-id="character-illustration">Character illustration</h4>
 <p>Here, the character illustration is a default state, and the character identifier will be called when writing dialogue text. There are four types of portraits, each with slightly different parameters. Without further ado, here's an example:</p><pre language="json" isclosed="false"><code class="language-json">{
   "portrait": {
     "pic": {
@@ -257,7 +248,7 @@
       "texture": "diamond", "hoverTexture": "coal",
       "isLock": true, "lockTexture": "barrier",
       "renderEvents": [
-        {"trigger": "check", "condition": "player.hasItem('diamond')", "type": "set_normal", "value": "@s"}
+        {"trigger": "check", "condition": ["player.hasItem('diamond')"], "type": "set_normal", "value": ["@s"]}
       ],
       "itemCount": 64,
       "customItemData": 114514,
@@ -355,7 +346,7 @@
       Fields, then only<code>customAnimation</code> It will take effect.</p>
   </div>
 </div>
-<h4 id="rendering-of-biological-entities" data-toc-id="rendering-of-biological-entities">Rendering of biological entities</h4>
+<h5 id="rendering-of-biological-entities" data-toc-id="rendering-of-biological-entities">Rendering of biological entities</h5>
 <p>Although solid rendering is one type of portrait, many of its parameters differ from the portrait effect, so they will be introduced separately here. The subtype designed to be written in JSON files is easy to write.</p>
 <ul>
   <li>
@@ -388,7 +379,7 @@
     <p><strong>All other parameters are invalid!</strong></p>
   </li>
 </ul>
-<h3 id="options" data-toc-id="options">Options</h3><pre language="json" isclosed="false"><code class="language-json">{
+<h4 id="options" data-toc-id="options">Options</h4><pre language="json" isclosed="false"><code class="language-json">{
   "option":{
     "texture": "chatbox:textures/options/default_no_checked_option.png",
     "hoverTexture": "chatbox:textures/options/default_checked_option.png",
@@ -424,7 +415,7 @@
     <p><code>renderOrder</code>(Optional): The default rendering order of options is 10.</p>
   </li>
 </ul>
-<h3 id="dialog-box" data-toc-id="dialog-box">Dialog box</h3><pre language="json" isclosed="false"><code class="language-json">{
+<h4 id="dialog-box" data-toc-id="dialog-box">Dialog box</h4><pre language="json" isclosed="false"><code class="language-json">{
   "dialogBox": {
     "texture": "chatbox:textures/chatbox/default_dialog_box.png",
     "lineWidth": 70,
@@ -462,7 +453,7 @@
     <p><code>renderOrder</code>(Optional): The default rendering order of the dialog box is 0.</p>
   </li>
 </ul>
-<h3 id="function-button" data-toc-id="function-button">Function button</h3>
+<h4 id="function-button" data-toc-id="function-button">Function button</h4>
 <div type="important" data-type="admonition" data-admo-type="important">
   <div data-type="admonition-title">IMPORTANT</div>
   <div data-type="admonition-content">
@@ -518,11 +509,11 @@
     </p>
   </div>
 </div>
-<h3 id="key-prompts" data-toc-id="key-prompts">Key prompts</h3>
+<h4 id="key-prompts" data-toc-id="key-prompts">Key prompts</h4>
 <div type="important" data-type="admonition" data-admo-type="important">
   <div data-type="admonition-title">IMPORTANT</div>
   <div data-type="admonition-content">
-    <p>This feature is only useful when the non-screen theme dialog box is present.</p>
+    <p>Key prompts appear in render-layer mode. In screen mode, press F3 to see enabled prompts while debugging. Use <code>scale</code>, <code>brightness</code>, and <code>opacity</code> to adjust their appearance.</p>
   </div>
 </div><pre language="json" isclosed="false"><code class="language-json">{
   "keyPrompt": {
@@ -535,9 +526,7 @@
 }</code></pre>
 <ul>
   <li>
-    <p>
-      <code>visible</code>(Optional, default.)<code>true</code>): Whether key prompts are displayed. If it is not displayed, players will not be able to jump directly to the next dialogue (options remain optional).
-    </p>
+    <p><code>visible</code> defaults to <code>true</code>. Turning it off in render-layer mode disables ordinary right-click advancement. Players can still choose dialogue options.</p>
   </li>
   <li>
     <p><code>mouseTextureWidth</code>(Optional, default 16): Mouse material width, per pixel.</p>
@@ -555,7 +544,7 @@
     <p><code>renderOrder</code>(Optional): The default rendering order for key prompts is 40.</p>
   </li>
 </ul>
-<h4 id="textures-included-in-the-mod-resource-pack" data-toc-id="textures-included-in-the-mod-resource-pack">Textures included in the mod resource pack</h4>
+<h5 id="textures-included-in-the-mod-resource-pack" data-toc-id="textures-included-in-the-mod-resource-pack">Textures included in the mod resource pack</h5>
 <p>This mod comes with some dialog-related textures. If you find making a whole set of dialogs a bit troublesome, you can use the built-in textures in this mod.</p>
 <blockquote>
   <p>Dialog box materials:</p>
@@ -575,20 +564,20 @@
   <p>chatbox:textures/button/default_autoplay.png</p>
   <p>chatbox:textures/button/default_hover_autoplay.png</p>
 </blockquote>
-<h4 id="a-detailed-breakdown-of-some-parameters" data-toc-id="a-detailed-breakdown-of-some-parameters">A detailed breakdown of some parameters</h4>
+<h5 id="a-detailed-breakdown-of-some-parameters" data-toc-id="a-detailed-breakdown-of-some-parameters">A detailed breakdown of some parameters</h5>
 <p>Q：<code>renderOrder</code>What exactly is the purpose of this spec?</p>
 <p>
   A: This parameter determines the rendering order of the component on the page. When you actually use the dialog boxes of other mods, you might encounter this issue: I can't display the character portrait below the dialog box and options. This may be because these mods lock the rendering order. The rendered dialog box and options first, then the character portrait, at this point, will definitely be on the upper layer. And<code>renderOrder</code>This is to solve this problem. By default, the dialog box is set to 0, the options to 10, the portrait to 20, and the chat history button to 30.
 </p>
 <p>The image below clearly shows the character illustration<code>renderOrder</code>This is the difference between 0 and -1. This is the function of this argument:</p><img
-  src="https://github.com/zhenshiz/picx-images-hosting/raw/master/1.et03f5o6r.gif">
+  src="https://github.com/zhenshiz/picx-images-hosting/raw/master/1.et03f5o6r.gif" alt="Portrait layering relative to the dialog box with renderOrder set to 0 and -1">
 <p>
   When right-clicking to hide a dialog box, the portrait above the dialog box will also be automatically hidden, meaning all portraits will be hidden<code>renderOrder</code>Compare the dialog box<code>renderOrder</code>Hidden values are considered within the mod, distinguishing between background portraits and dialog box portraits.
 </p>
 <p></p>
 <p>Q: Can some parameter enumeration strings be lowercase?</p>
 <p>A: All enumeration string parameters are case-agnostic; you can select any one to be recognized.</p>
-<h2 id="dialogue-text" data-toc-id="dialogue-text">Dialogue text</h2>
+<h3 id="dialogue-text" data-toc-id="dialogue-text">Dialogue text</h3>
 <p>Before introducing the architecture of the dialogue file, let me first introduce my architectural design for the dialogue section, which will help you understand why this file was written this way. To summarize my dialogue structure, it looks like this:</p>
 <div code="graph TD
     A[Dialogue 1] --&gt; B[Branch 1]
@@ -605,6 +594,9 @@
 <p>
   I divided all conversations into modules and groups, with each module having a unique identifier. That's why I need a group name and a numeric number to enter a conversation. The advantage of this architecture is that it can effectively support multi-branch scripts without causing a large number of conversations to pile up and become chaotic.
 </p>
+<h4 id="text-components" data-toc-id="text-components">Text components</h4>
+<p>Dialogue names and text, option labels, and text attachments accept a translation key as a string or a vanilla Minecraft text component. For styled text, use an object such as <code>{"text":"Welcome","color":"gold"}</code>.</p>
+<p>Set <code>typewriter</code> on the object to reveal its text over time. The effect defaults to on for dialogue text and off for names, options, and text attachments. <code>charPerSecond</code> accepts a fractional speed and defaults to the game configuration. For example, <code>{"text":"Welcome","typewriter":true,"charPerSecond":12.5}</code> reveals 12.5 characters per second.</p>
 <p>Next, we present the basic framework of the dialogue document:</p><pre language="json" isclosed="false"><code class="language-json">{
   "$introduce": "这是一段介绍本模组的文本",
   "dialogues": {
@@ -615,6 +607,7 @@
   "isEsc": true,
   "isPause": true,
   "isHistoricalSkip": true,
+  "hideGui": false,
   "maxTriggerCount": -1,
   "isScreen": true,
   "theme": "",
@@ -625,7 +618,8 @@
 <div type="info" data-type="admonition" data-admo-type="info">
   <div data-type="admonition-title">INFO</div>
   <div data-type="admonition-content">
-    <p>All text is a translation key. If you're too lazy to write a translation key, you can just write the text directly—it's fine.</p>
+    <p>The web editor saves <code>command</code>, <code>condition</code>, event <code>value</code>, and <code>unlockCommand</code> as arrays of strings. Use the plus button to add an item. Enter one command per item, for example <code>"command": ["say A", "say B"]</code>. Opening an older file with <code>"say A;say B"</code> produces the same two rows.</p>
+<p>The game separates commands and non-MVEL event arguments with semicolons. It concatenates conditions, unlock conditions, and MVEL event arguments directly. Include the spaces and punctuation those fragments need.</p>
   </div>
 </div>
 <ul>
@@ -656,6 +650,7 @@
   <li>
     <p><code>isHistoricalSkip</code>(Optional, default.)<code>true</code>): Whether the history interface allows rewinding conversations.</p>
   </li>
+  <li><p><code>hideGui</code> defaults to <code>false</code>. Enable it to hide the game HUD when the dialogue opens. Closing the dialogue restores the previous HUD setting.</p></li>
   <li>
     <p><code>maxTriggerCount</code>(Optional, default -1): The number of times this dialogue can be triggered, default is infinite.</p>
   </li>
@@ -678,7 +673,7 @@
 </ul>
 <p>Next, let's introduce the parameters in a single sentence:</p><pre language="json" isclosed="false"><code class="language-json">{
   "renderEvents": [
-    {"trigger": "start", "type": "hide", "value": ""}
+    {"trigger": "start", "type": "hide", "value": []}
   ],
   "dialogBox": {
     "name": "chatbox.test.name.1",
@@ -699,20 +694,20 @@
       "text": "对目标造成10点伤害",
       "tooltip": "需要物品栏第一格是下界合金剑",
       "isLock": true,
-      "unlockCommand": "execute if entity @s[nbt={Inventory:[{id:\"minecraft:netherite_sword\",Slot:0b}]}]",
+      "unlockCommand": ["execute if entity @s[nbt={Inventory:[{id:\"minecraft:netherite_sword\",Slot:0b}]}]"],
       "click": {
         "type": "command",
-        "value": "damage &lt;target1.uuid&gt; 10 minecraft:generic by @s from @s; give @s minecraft:diamond"
+        "value": ["damage &lt;target1.uuid&gt; 10 minecraft:generic by @s from @s", "give @s minecraft:diamond"]
       },
       "next": "this"
     },
     {
       "text": "测试隐藏",
       "isLock": false,
-      "unlockCommand": "execute if entity @s[nbt={Inventory:[{id:\"minecraft:diamond\"}]}]",
+      "unlockCommand": ["execute if entity @s[nbt={Inventory:[{id:\"minecraft:diamond\"}]}]"],
       "click": {
         "type": "command",
-        "value": "say 我有钻石了"
+        "value": ["say 我有钻石了"]
       },
       "next": "this"
     },
@@ -731,7 +726,7 @@
   "sound": "minecraft:ambient.cave",
   "bgm": "",
   "stayTick": 0,
-  "command": "say 你好; give @s minecraft:iron_ingot",
+  "command": ["say 你好", "give @s minecraft:iron_ingot"],
   "backgroundImage": "",
   "clearOldPortrait": true,
   "removePortrait": []
@@ -739,9 +734,7 @@
 <p>This passage contains all the parameters in a passage. Next, let's introduce them step by step:</p>
 <ul>
   <li>
-    <p><code>renderEvents</code>: With components<a
-        href="?file=&quot;Features.Component-Render-Events&quot;">Rendering events</a>The wording is the same, but it only triggers when entering the dialogue (i.e., only).<code>on_start</code>Timing events are valid).
-    </p>
+    <p>Line-level <code>renderEvents</code> can run on <code>start</code> when rendering begins or on each <code>tick</code>. Place click handlers in the portrait’s own <code>renderEvents</code> list. See <a href="?file=&quot;Features.Component-Render-Events&quot;">Component render events</a>.</p>
   </li>
   <li>
     <p><code>sound</code>(Optional): The path of music, for example<code>minecraft:ambient.cave</code> 。</p>
@@ -766,12 +759,10 @@
     </ul>
   </li>
   <li>
-    <p>
-      <code>stayTick</code>: Players are forced to stay in this dialogue for a long time. If the specified duration is not reached, the player cannot jump to the next dialogue (default value is 0; if the value is negative, no matter how long it takes, the player cannot jump without affecting the option transition).
-    </p>
+    <p><code>stayTick</code> sets the minimum wait for this line in game ticks. The default, <code>0</code>, allows ordinary clicks without an extra delay. A positive integer makes the player wait that many ticks. Any negative integer, such as <code>-1</code>, blocks ordinary click-to-advance indefinitely. Regular options still follow their <code>next</code> targets.</p>
   </li>
   <li>
-    <p><code>command</code>(Optional): Executes instructions, supports multi-segment instructions, and uses<code>;</code>Separated, command permission is at level 2.</p>
+    <p><code>command</code> runs commands at permission level 2 when the line opens. Omit the leading slash. Enter one command per list item.</p>
   </li>
   <li>
     <p><code>backgroundImage</code>(Optional): Background image.</p>
@@ -783,7 +774,20 @@
     <p><code>backgroundImage</code>The image has no extra parameters. If you want the background to have animation, you still need to make the background stand upright.</p>
   </div>
 </div>
-<h3 id="dialog-box-2" data-toc-id="dialog-box-2">Dialog box</h3>
+<h4 id="using-a-portrait-as-a-choice" data-toc-id="using-a-portrait-as-a-choice">Using a portrait as a choice</h4>
+<p>To use a portrait as a choice, select the line in the web editor and set its stay duration to <code>-1</code> in the basic settings. Add a click event to the portrait, choose the jump action, and add the target group name to the event argument list. This dialogue line uses a portrait named <code>guide</code> from the theme and a group named <code>guide_route</code> from the dialogue file. In screen mode, clicking the background keeps the current line on screen. Clicking the portrait opens the first line of that group.</p>
+<pre language="json" isclosed="false"><code class="language-json">{
+  "stayTick": -1,
+  "portrait": [
+    {
+      "id": "guide",
+      "renderEvents": [
+        { "trigger": "click", "type": "jump", "value": ["guide_route"] }
+      ]
+    }
+  ]
+}</code></pre>
+<h4 id="dialogue-name-and-text" data-toc-id="dialogue-name-and-text">Dialogue name and text</h4>
 <ul>
   <li>
     <p><code>name</code>(Optional): Name</p>
@@ -792,7 +796,7 @@
     <p><code>text</code>(Optional): Dialogue text</p>
   </li>
 </ul>
-<h3 id="portrait-and-illustration-control-system" data-toc-id="portrait-and-illustration-control-system">Portrait and illustration control system</h3>
+<h4 id="portrait-and-illustration-control-system" data-toc-id="portrait-and-illustration-control-system">Portrait and illustration control system</h4>
 <ul>
   <li>
     <p>
@@ -825,7 +829,7 @@
     </p>
   </div>
 </div>
-<h3 id="options-2" data-toc-id="options-2">Options</h3>
+<h4 id="dialogue-options" data-toc-id="dialogue-options">Dialogue options</h4>
 <ul>
   <li>
     <p><code>text</code>(Required): Option text.</p>
@@ -856,31 +860,23 @@
     </p>
   </li>
   <li>
-    <p>
-      <code>click</code>(Optional): Events triggered by clicking the button, with 2 parameters inside<code>type</code>And<code>value</code>。 If you want to use it, basically<code>type</code>All were filled<code>command</code>，<code>value</code>This is the instruction to be executed, supporting multi-segment instructions, using<code>;</code>Separated, command permission is at level 2. More<code>type</code><strong>See details for details</strong><a
-        href="?file=&quot;Features.Component-Render-Events&quot;"><strong>Component rendering event</strong></a>。
-    </p>
+    <p><code>click</code> defines the event that runs when the player clicks the option. For <code>type</code> set to <code>command</code>, enter one command per item in the <code>value</code> list. These commands run at permission level 2. See <a href="?file=&quot;Features.Component-Render-Events&quot;">Component render events</a> for other event types.</p>
   </li>
   <li>
     <p><code>tooltip</code>(Optional): Text displayed when the mouse is hovering.</p>
   </li>
 </ul>
-<h3 id="video" data-toc-id="video">Video</h3>
+<h4 id="video" data-toc-id="video">Video</h4>
 <div type="important" data-type="admonition" data-admo-type="important">
   <div data-type="admonition-title">IMPORTANT</div>
   <div data-type="admonition-content">
-    <p>This feature requires installation<a href="https://modrinth.com/mod/watermedia" target="_blank"
-        rel="noopener noreferrer nofollow">WATERMeDIA</a>Only the mod can take effect! The development environment uses version 2.1.25,<strong>Do not use Watermedia version 3.x!</strong>
-    </p>
-    <p>
-      After mod version 1.1.5, <strong>both</strong>watermedia 2.1.25 and 3.0.0.23 are compatible, and you can install either version as needed.<strong>MC 26.1 and above only support version 3.0.0.23!</strong>
-    </p>
+    <p>Video playback requires ApricityMedia or a compatible version of <a href="https://modrinth.com/mod/watermedia" target="_blank" rel="noopener noreferrer nofollow">WATERMeDIA</a> 3.x. ChatBox uses ApricityMedia when both are installed.</p>
   </div>
 </div>
 <ul>
   <li>
     <p>
-      <code>path</code>(Required): You can directly fill in the url of an online video (provided watermedia supports it, e.g.<code>&quot;https://www.bilibili.com/video/BV1vs411W7iK&quot;</code>. In particular, for Bilibili videos you can directly fill in<code>&quot;BV1vs411W7iK&quot;</code>), or the path of a local file. It can be an absolute path (e.g.<code>&quot;D:/games/MC/.minecraft/versions/1.21.1/resourcepacks/video.mp4&quot;</code>), or a relative path starting from the current game version root directory (the path above can be written as<code>&quot;resourcepacks/video.mp4&quot;</code>); using a relative path is recommended.<strong>Note in particular that if the watermedia version is 2.x, the full path must not contain Chinese characters!</strong>
+      <code>path</code>(Required): You can directly fill in the url of an online video (for example, <code>&quot;https://www.bilibili.com/video/BV1vs411W7iK&quot;</code>. In particular, for Bilibili videos you can directly fill in<code>&quot;BV1vs411W7iK&quot;</code>), or the path of a local file. It can be an absolute path (e.g.<code>&quot;D:/games/MC/.minecraft/versions/1.21.1/resourcepacks/video.mp4&quot;</code>), or a relative path starting from the current game version root directory (the path above can be written as<code>&quot;resourcepacks/video.mp4&quot;</code>); using a relative path is recommended.
     </p>
   </li>
   <li>
@@ -912,10 +908,10 @@
       <code>removeOnNext</code>(Optional, default.<code>true</code>): Whether to remove the video after entering the next dialogue. If set to<code>false</code>, <strong>the video is only replaced when a new video is played</strong>! If you need the video to be removed at a certain dialogue line, you must manually use<code>renderEvents</code>in the previous dialogue line to set this field to<code>true</code>. It is written as follows:
     </p>
   </li>
-</ul><pre isclosed="false"><code>      {...},
+</ul><pre language="plaintext" isclosed="false"><code class="language-plaintext">      {...},
       {
         &quot;renderEvents&quot;: [
-          {&quot;type&quot;: &quot;mvel&quot;, &quot;value&quot;: &quot;chatboxScreen.video.removeOnNext = true;&quot;}
+          {&quot;type&quot;: &quot;mvel&quot;, &quot;value&quot;: [&quot;chatboxScreen.video.removeOnNext = true;&quot;]}
         ],
         &quot;dialogBox&quot;: {...}
       },
@@ -930,7 +926,7 @@
     </p>
   </li>
 </ul>
-<h1 id="profile-file" data-toc-id="profile-file">Profile file</h1>
+<h2 id="profile-file" data-toc-id="profile-file">Profile file</h2>
 <p>You can modify configuration items through NeoForge's built-in visual interface. Currently, the available options include:</p>
 <ul>
   <li>
@@ -952,7 +948,7 @@
     <p>Whether to block the Terra creature NPC dialogue system (requires installing the Terra creature mod)</p>
   </li>
 </ul>
-<h1 id="hidden-key-tips" data-toc-id="hidden-key-tips">Hidden key tips</h1>
+<h2 id="hidden-key-tips" data-toc-id="hidden-key-tips">Hidden key tips</h2>
 <p>In the screen mode of this mod, many convenient shortcut keys inspired by Gal are also hidden, but due to design issues, these buttons cannot be properly prompted in-game, so all of them are listed here.</p>
 <table data-type="custom-table" data-with-header-row="true"
   style="min-width: 75px;">
@@ -996,7 +992,7 @@
   </div>
 </div>
 <p>Additionally, in the dialog interface, pressing the F3 key can enable debugging<span data-type="hidden-text">(Drama)</span>Pattern.</p>
-<h1 id="did-you-know" data-toc-id="did-you-know">Did you know?</h1>
+<h2 id="did-you-know" data-toc-id="did-you-know">Did you know?</h2>
 <ol>
   <li>
     <p>Dialog boxes, options, and function button components are essentially portraits, just with some extra parameters. Therefore, these components can have animations and accessories.</p>
@@ -1011,8 +1007,9 @@
       If you find this document too much or very complicated,<span data-type="hidden-text">(Especially character art attachments, animations, component rendering events, etc.)</span>You can send all your documents to AI and let it generate the conversational JSON for you. However, AI cannot fully understand the entire content of the document and must be modified in combination with the document and actual effects.
     </p>
   </li>
+  <li><p>To show a dialogue line immediately, set its text to <code>{"text":"Welcome","typewriter":false}</code>.</p></li>
 </ol>
-<h1 id="features-that-may-be-updated-in-the-future" data-toc-id="features-that-may-be-updated-in-the-future">Features that may be updated in the future</h1>
+<h2 id="features-that-may-be-updated-in-the-future" data-toc-id="features-that-may-be-updated-in-the-future">Features that may be updated in the future</h2>
 <ol>
   <li>
     <p>Linked with an NPC mod (the author is currently in development)</p>

@@ -1,5 +1,15 @@
 <h1 id="update-log" data-toc-id="update-log">Update log</h1>
-<h2 id="1" data-toc-id="1">1.1.5</h2>
+<h2 id="116" data-toc-id="116">1.1.6</h2>
+<ul>
+  <li><p>The web editor can connect to the game over WebSocket.</p></li>
+  <li><p>Dialogue names and text, option labels, and text attachments accept vanilla text component objects with optional typewriter effects and typing speed.</p></li>
+  <li><p>Added the <code>hideGui</code> dialogue setting.</p></li>
+  <li><p><code>command</code>, <code>condition</code>, <code>value</code>, and <code>unlockCommand</code> support arrays of strings and remain compatible with older string values.</p></li>
+  <li><p>Key prompts appear during debugging and support settings such as <code>scale</code>.</p></li>
+  <li><p>Video playback supports ApricityMedia and the stable WATERMeDIA release. ChatBox uses ApricityMedia when both are installed.</p></li>
+  <li><p>Dialogue in render-layer mode stays open when the player dies.</p></li>
+</ul>
+<h2 id="115" data-toc-id="115">1.1.5</h2>
 <ul>
   <li>
     <p>The<code>chatbox</code>command adds a new<code>group</code>subcommand for creating dialogue groups, whose members automatically sync the dialogue progress of the group leader</p>
@@ -66,9 +76,7 @@
         </ul>
       </li>
       <li>
-        <p>
-          <code>stayTick</code>: Players are forced to stay in the dialogue for a long time. If the specified duration is not reached, the player cannot jump to the next dialogue line (default value is 0; if the number is negative, the player cannot jump regardless of how long it takes and does not affect the selection process).
-        </p>
+        <p><code>stayTick</code> sets the wait in ticks before a click can advance the dialogue. It defaults to <code>0</code>. Any negative integer blocks ordinary click-to-advance while options and portrait click events can still jump.</p>
       </li>
     </ul>
   </li>
