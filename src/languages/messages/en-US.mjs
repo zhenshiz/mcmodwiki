@@ -971,4 +971,7 @@ export default {
   2218: "Enter one command per item, in execution order.",
   2219: "The game joins these fragments directly. Include any spaces or semicolons the expression needs.",
   2220: "Loaded the current file list. On this server, run /reload in game and then refresh to see new files.",
+  2236: "Edit lines",
+  2237: "Enter one item per line. Blank lines create empty strings.",
+  2238: "Some items contain line breaks. Applying edits will split those items into separate lines.",
 }

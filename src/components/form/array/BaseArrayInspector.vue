@@ -78,13 +78,16 @@ const onDragEnd = () => {
       <span class="text-xs font-bold text-ui-muted dark:text-ui-muted select-none">
         {{ label }} <span class="text-[10px] opacity-60">({{ safeList.length }})</span>
       </span>
-      <button
-        type="button" :title="t('添加一项')" :aria-label="t('添加一项')"
-        class="text-ui-muted hover:text-green-500 dark:hover:text-green-400 transition-colors"
-        @click="handleAdd"
-      >
-        <Icon icon="lucide:plus" width="14" />
-      </button>
+      <div class="flex shrink-0 items-center gap-2">
+        <slot name="actions" />
+        <button
+          type="button" :title="t('添加一项')" :aria-label="t('添加一项')"
+          class="text-ui-muted hover:text-green-500 dark:hover:text-green-400 transition-colors"
+          @click="handleAdd"
+        >
+          <Icon icon="lucide:plus" width="14" />
+        </button>
+      </div>
     </div>
 
     <div class="flex flex-col">

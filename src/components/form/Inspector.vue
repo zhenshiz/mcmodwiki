@@ -175,6 +175,7 @@ const handleUpdate = (field, val) => {
           @init="(val) => handleUpdate(field, val)"
           v-bind="{
             ...field.props,
+            ...(field.type === EditorTypes.STRING_ARR ? { fieldLabel: field.label } : {}),
             ...(field.type === EditorTypes.MINECRAFT_TEXT ? { owner: currentModel, label: field.label } : {}),
             ...(field.props?.itemConstructor === Keyframe ? { owner: currentModel } : {}),
             options: getDynamicOptions(field) || field.props?.options,
