@@ -1,6 +1,6 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { VueFlow, Handle, MarkerType, Position, useVueFlow } from '@vue-flow/core'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { VueFlow, Handle, MarkerType, Position, useVueFlow, getRectOfNodes, getTransformForBounds } from '@vue-flow/core'
 import { Background } from '@vue-flow/background'
 import { MiniMap } from '@vue-flow/minimap'
 import ELK from 'elkjs/lib/elk-api.js'
@@ -8,6 +8,7 @@ import ElkWorker from 'elkjs/lib/elk-worker.min.js?worker'
 import '@vue-flow/core/dist/style.css'
 import '@vue-flow/minimap/dist/style.css'
 import { Icon } from '@iconify/vue'
+import { useVoerkaI18n } from '@voerkai18n/vue'
 import { useChatBoxEditorStore } from '@/stores'
 import { useGameBridgeStore } from '@/stores/modules/gameBridge.js'
 import { debugNodeState } from '../../bridge/dialogueDebug.js'
@@ -18,11 +19,14 @@ import { ChatBoxDialogues, DialogueFrame, DialogueDialogBox, DialogueOption, Dia
 import { connectionTarget, fieldAt, removeDialogueTransitions } from '../../flow/dialogueFlow.js'
 import { projectFlow } from '../../flow/flowProjection.js'
 import { diagnosticText } from '../../flow/flowMessages.js'
+import { calculateFlowLayout, gridLayout, preserveFlowPositions, storyNodeSize } from '../../flow/flowLayout.js'
+import { storyWirePath } from '../../flow/wirePaths.js'
 import StoryEdge from './StoryEdge.vue'
-import { t } from '@/languages/index.js'
+import { i18nScope } from '@/languages/index.js'
 
 const store = useChatBoxEditorStore()
 const bridge = useGameBridgeStore()
+const { t } = useVoerkaI18n(i18nScope)
 const prompt = usePrompt(), message = useMessage(), dialog = useDialog()
 const scope = computed(() => store.dialogueGraphGroupKey)
 const groups = computed(() => store.currentModel?.dialogues || {})
@@ -32,6 +36,18 @@ const nodes = ref([]), edges = ref([]), search = ref(''), selectedEdgeId = ref(n
 const graphElement = ref(null), selectedNodeId = ref(null)
 const layingOut = ref(false)
 const contextMenu = ref(null)
+const menuElement = ref(null), menuId = useId()
+const graphMenus = computed(() => [
+  { id: 'layout', label: t('自动布局'), options: [
+    ['layered', t('分层布局（Sugiyama）')], ['grid', t('网格布局')], ['force', t('力导向布局')],
+  ] },
+  { id: 'wire', label: t('连线样式'), options: [
+    ['default', t('默认')], ['curved', t('曲线')], ['octilinear', t('八向（45°）')],
+    ['orthogonal', t('正交')], ['straight', t('直线')],
+  ] },
+])
+const wireStyle = computed(() => graphMenus.value[1].options.find(([id]) => id === store.dialogueGraphWireStyle)?.[0] ?? 'default')
+const visibleMenus = computed(() => graphMenus.value.filter(menu => !contextMenu.value?.section || menu.id === contextMenu.value.section))
 const currentRun = computed(() => bridge.debugState?.resourceId === store.currentFile?.resourceId ? bridge.debugState : null)
 const outgoing = computed(() => store.debuggingCurrentFile && currentRun.value ? analysis.value.transitions.filter(link =>
   link.groupKey === currentRun.value.group && link.frameIndex === currentRun.value.index && !link.stay) : [])
@@ -41,7 +57,7 @@ const needsFit = ref(false)
 const flow = useVueFlow('chatbox-dialogue-flow')
 const elk = new ELK({ workerFactory: () => new ElkWorker() })
 const layoutKey = computed(() => JSON.stringify([store.currentFile?.resourceId, scope.value]))
-const cache = () => store.dialogueGraphLayouts[layoutKey.value] ||= { positions: {}, viewport: null }
+const cache = () => store.dialogueGraphLayouts[layoutKey.value] ||= { positions: {}, viewport: null, algorithm: 'layered' }
 const selectedBundle = computed(() => projection.value.edges.find(edge => edge.id === selectedEdgeId.value))
 const selectedLink = computed(() => selectedBundle.value?.links.find(link => link.id === selectedLinkId.value))
 const selectedNode = computed(() => projection.value.nodes.find(node => node.id === selectedNodeId.value))
@@ -50,6 +66,7 @@ const sourceEvent = computed(() => selectedLink.value?.readonly && selectedLink.
   ? fieldAt(store.dialogueTheme, selectedLink.value.path).owner : null)
 const targetGroup = ref(''), targetIndex = ref('')
 let generation = 0
+let layoutRequest = null
 const groupKeys = computed(() => Object.keys(groups.value).filter(key => key.toLowerCase().includes(search.value.toLowerCase())))
 const partTypes = { basic: DialogueFrame, dialogBox: DialogueDialogBox, option: DialogueOption, portrait: DialoguePortrait, video: DialogueVideo }
 const partNames = { basic: t('基本设置'), dialogBox: t('对话内容'), option: t('选项'), portrait: t('立绘'), video: t('视频') }
@@ -82,14 +99,69 @@ function selectNode({ node, event }) {
   }
   selectedNodeId.value = node.id
 }
-function openContext(event, data) {
-  contextMenu.value = { data, group: data.group, index: data.kind === 'group' || data.kind === 'incoming' ? 0 : data.index,
-    x: Math.min(event.clientX, window.innerWidth - 270), y: Math.min(event.clientY, window.innerHeight - 145) }
-  graphElement.value?.focus({ preventScroll: true })
+async function showMenu(menu) {
+  contextMenu.value = menu
+  const opened = contextMenu.value
+  await nextTick()
+  const element = menuElement.value
+  if (!element || opened !== contextMenu.value) return
+  const margin = 8
+  opened.x = Math.max(margin, Math.min(opened.x, window.innerWidth - element.offsetWidth - margin))
+  opened.y = Math.max(margin, Math.min(opened.y, window.innerHeight - element.offsetHeight - margin))
+  const active = menu.section === 'wire' ? element.querySelector('[aria-checked="true"]') : null
+  const item = active || element.querySelector('button:not(:disabled)')
+  item?.focus({ preventScroll: true })
+}
+function dismissMenu(restoreFocus = false) {
+  const trigger = contextMenu.value?.trigger
+  contextMenu.value = null
+  if (restoreFocus) (trigger?.disabled === false ? trigger : graphElement.value)?.focus({ preventScroll: true })
+}
+function openNodeContext(event, data) {
+  showMenu({ data, group: data.group, index: data.kind === 'group' || data.kind === 'incoming' ? 0 : data.index,
+    x: event.clientX, y: event.clientY })
+}
+function openCanvasContext(event) {
+  event.preventDefault()
+  showMenu({ x: event.clientX, y: event.clientY })
+}
+function openToolbarMenu(event, section) {
+  const trigger = event.currentTarget
+  if (contextMenu.value?.trigger === trigger) {
+    dismissMenu(true)
+    return
+  }
+  const { left, bottom } = trigger.getBoundingClientRect()
+  showMenu({ section, trigger, x: left, y: bottom + 6 })
+}
+function closeOutsideMenu(event) {
+  if (menuElement.value?.contains(event.target) || contextMenu.value?.trigger?.contains(event.target)) return
+  dismissMenu()
+}
+function onMenuKeydown(event) {
+  if (event.key === 'Escape' || event.key === 'Tab') {
+    if (event.key === 'Escape') event.preventDefault()
+    dismissMenu(true)
+  } else if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
+    event.preventDefault()
+    const items = [...menuElement.value.querySelectorAll('button:not(:disabled)')]
+    const current = items.indexOf(document.activeElement)
+    const index = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+      : (current + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
+    items[index]?.focus()
+  } else if (contextMenu.value?.data) onGraphKeydown(event)
+}
+function chooseGraphOption(section, option) {
+  dismissMenu(true)
+  if (section === 'wire') store.dialogueGraphWireStyle = option
+  else {
+    layoutRequest = { key: layoutKey.value, algorithm: option }
+    layout()
+  }
 }
 async function jumpToDialogue() {
   const target = contextMenu.value
-  contextMenu.value = null
+  dismissMenu(true)
   try { await store.startDialogueDebug(target.group, target.index) }
   catch (error) { message.error(t(error.message)) }
 }
@@ -103,9 +175,6 @@ function focusRuntime() {
   selectFrame(currentRun.value.group, currentRun.value.index)
   store.dialogueDebugFollow = true
   lastFollowPosition = ''
-}
-function closeContext(event) {
-  if (event.type === 'keydown' ? event.key === 'Escape' : !event.target.closest('.story-context')) contextMenu.value = null
 }
 function locate(source) {
   if (source.groupKey === undefined) {
@@ -156,12 +225,13 @@ function deleteSelection() {
 }
 function deleteFromContext() {
   const data = contextMenu.value.data
-  contextMenu.value = null
+  dismissMenu(true)
   deleteNode(data)
 }
 function onGraphKeydown(event) {
   if (!['Delete', 'Backspace'].includes(event.key) || event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
   if (event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="combobox"]')) return
+  if (contextMenu.value && !contextMenu.value.data) return
   if (!contextMenu.value && !selectedNode.value && !selectedBundle.value) return
   event.preventDefault()
   event.stopPropagation()
@@ -268,30 +338,60 @@ function nodeText(data) {
 function rememberPosition({ nodes: moved }) {
   for (const node of moved) cache().positions[node.id] = { ...node.position }
 }
-async function fitInitialized() {
-  if (!needsFit.value || !flow.getNodes.value.length || flow.getNodes.value.some(node => !node.dimensions.width)) return
+function fitGraph() {
+  if (!nodes.value.length || !flow.viewportHelper.value.viewportInitialized) return
+  // 使用布局已知的尺寸，包含视口外尚未渲染的节点。
+  const bounds = getRectOfNodes(nodes.value.map(({ position, width, height }) => ({
+    computedPosition: position, dimensions: { width, height },
+  })))
+  const { width, height } = flow.dimensions.value
+  const viewport = getTransformForBounds(bounds, width, height, flow.minZoom.value, 1, 0.22)
+  cache().viewport = viewport
   needsFit.value = false
-  await flow.fitView({ padding: 0.22, maxZoom: 1, duration: 180 })
+  flow.setViewport(viewport)
+}
+function restoreViewport() {
+  const { viewport } = cache()
+  if (needsFit.value) fitGraph()
+  else if (viewport) flow.setViewport(viewport)
 }
 function rememberViewport(viewport) {
   if (!layingOut.value && !needsFit.value) cache().viewport = viewport
 }
-async function layout(force = false, fit = false) {
+async function layout() {
   const revision = ++generation
   const snapshot = projection.value
   const saved = cache()
-  layingOut.value = true
+  if (layoutRequest?.key !== layoutKey.value) layoutRequest = null
+  const request = layoutRequest
+  let algorithm = request?.algorithm ?? saved.algorithm
+  const direction = scope.value === null ? 'RIGHT' : 'DOWN'
+  const children = snapshot.nodes.map(node => ({ id: node.id, ...storyNodeSize(node.kind) }))
+  const hasPositions = !request && children.every(node => saved.positions[node.id])
+  layingOut.value = !hasPositions
   try {
-    const hasPositions = !force && snapshot.nodes.every(node => saved.positions[node.id])
-    const result = hasPositions ? null : await elk.layout({ id: 'root', layoutOptions: {
-      'elk.algorithm': 'layered', 'elk.direction': scope.value === null ? 'RIGHT' : 'DOWN',
-      'elk.spacing.nodeNode': '55', 'elk.layered.spacing.nodeNodeBetweenLayers': '100',
-      'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX'
-    }, children: snapshot.nodes.map(node => ({ id: node.id, width: 244, height: node.kind === 'frame' ? 185 : 145 })),
-    edges: snapshot.edges.map(edge => ({ id: edge.id, sources: [edge.source], targets: [edge.target] })) })
+    let positions = new Map(Object.entries(saved.positions))
+    if (!hasPositions) {
+      try {
+        positions = await calculateFlowLayout(elk, children, snapshot.edges, algorithm, direction)
+      } catch (error) {
+        if (revision !== generation) return
+        console.error('ChatBox graph layout failed', error)
+        message.warning(t('自动布局失败，已使用网格布局'))
+        positions = gridLayout(children)
+        if (request || !Object.keys(saved.positions).length) algorithm = 'grid'
+      }
+      if (!request) positions = preserveFlowPositions(children, positions, saved.positions)
+    }
     if (revision !== generation) return
-    const positions = new Map(result?.children.map(node => [node.id, { x: node.x, y: node.y }]))
-    nodes.value = snapshot.nodes.map(node => ({ id: node.id, type: 'story', data: node, position: !force && saved.positions[node.id] || positions.get(node.id), width: 244, height: node.kind === 'frame' ? 185 : 145, draggable: true }))
+    saved.algorithm = algorithm
+    if (request) layoutRequest = null
+    const vertical = algorithm === 'layered' && direction === 'DOWN'
+    nodes.value = snapshot.nodes.map((node, index) => ({
+      ...children[index], type: 'story', data: node, position: positions.get(node.id), draggable: true,
+      sourcePosition: vertical ? Position.Bottom : Position.Right,
+      targetPosition: vertical ? Position.Top : Position.Left,
+    }))
     edges.value = snapshot.edges.map(edge => ({ ...edge, type: 'story', data: { links: edge.links },
       label: edge.links.length > 1 ? `${edge.links.length} ${t('处跳转')}` : edge.links[0].implicit ? t('顺序推进') : edge.links[0].origin === 'option' ? t('选项') : t('可能跳转'),
       markerEnd: MarkerType.ArrowClosed, animated: false,
@@ -299,12 +399,13 @@ async function layout(force = false, fit = false) {
       class: edge.links.some(link => ['missing', 'external'].includes(link.kind)) ? 'invalid-edge' : edge.links.every(link => link.implicit) ? 'sequence-edge' : edge.links.some(link => link.possible) ? 'possible-edge' : '' }))
     saved.positions = Object.fromEntries(nodes.value.map(node => [node.id, node.position]))
     await nextTick()
-    if (fit || !saved.viewport) { needsFit.value = true; await fitInitialized() }
-    else await flow.setViewport(saved.viewport)
+    if (revision !== generation) return
+    needsFit.value = nodes.value.length > 0 && (!!request || !saved.viewport)
+    restoreViewport()
   } finally { if (revision === generation) layingOut.value = false }
 }
 watch(projection, () => layout(), { immediate: true })
-watch(scope, () => { clearGraphSelection(); contextMenu.value = null })
+watch(layoutKey, () => { clearGraphSelection(); dismissMenu() })
 watch([outgoing, edges], () => {
   const links = new Set(outgoing.value.map(link => link.id))
   for (const edge of edges.value) edge.data.runtimeNext = edge.links.some(link => links.has(link.id))
@@ -334,8 +435,12 @@ watch(() => store.dialogueGraphFocus, async source => {
   locate(source)
   await nextTick()
 })
-onMounted(() => { window.addEventListener('pointerdown', closeContext); window.addEventListener('keydown', closeContext) })
-onBeforeUnmount(() => { generation++; elk.terminateWorker(); window.removeEventListener('pointerdown', closeContext); window.removeEventListener('keydown', closeContext) })
+onMounted(() => window.addEventListener('pointerdown', closeOutsideMenu))
+onBeforeUnmount(() => {
+  generation++
+  elk.terminateWorker()
+  window.removeEventListener('pointerdown', closeOutsideMenu)
+})
 </script>
 
 <template>
@@ -354,7 +459,7 @@ onBeforeUnmount(() => { generation++; elk.terminateWorker(); window.removeEventL
           <button class="story-icon" :title="t('删除剧情片段')" @click="deleteGroup(key)"><Icon icon="lucide:trash-2" width="12" /></button>
         </div>
       </div>
-      <p class="p-3 text-[11px] leading-relaxed text-ui-muted border-t border-ui-line">{{ t('拖动右侧连接点创建继续选项。拖动节点只调整布局。双击对话组进入子图。') }}</p>
+      <p class="p-3 text-[11px] leading-relaxed text-ui-muted border-t border-ui-line">{{ t('从节点的输出连接点拖出连线，可创建继续选项。拖动节点可调整布局，双击对话组可进入组内。') }}</p>
       <p class="px-3 pb-3 text-[11px] leading-relaxed text-ui-muted">{{ t('选中节点或连线后按 Delete / Backspace 删除。跳转目标节点只删除对应跳转。') }}</p>
     </aside>
     <div class="flex-1 min-w-0 flex flex-col">
@@ -365,10 +470,17 @@ onBeforeUnmount(() => { generation++; elk.terminateWorker(); window.removeEventL
         <button class="story-button flex items-center gap-1" :disabled="!selectedNode && !selectedBundle" :title="`${deleteLabel} · Delete / Backspace`" @click="deleteSelection"><Icon icon="lucide:trash-2" width="12" />{{ deleteLabel }}</button>
         <button v-if="scope !== null" class="story-button" @click="addFrame">+ {{ t('添加对话') }}</button>
         <button v-if="scope !== null && store.hasDialogueFrameClipboard" class="story-button" @click="pasteFrame">{{ t('粘贴') }}</button>
-        <button class="story-button" :disabled="layingOut" @click="layout(true, true)">{{ t('自动布局') }}</button>
+        <button v-for="menu in graphMenus" :key="menu.id" type="button" class="story-button flex items-center gap-1"
+          aria-haspopup="menu" :aria-controls="menuId" :aria-expanded="contextMenu?.section === menu.id"
+          :aria-busy="menu.id === 'layout' && layingOut ? true : undefined"
+          :disabled="menu.id === 'layout' && (layingOut || !nodes.length)"
+          @click="openToolbarMenu($event, menu.id)" @keydown.down.prevent="openToolbarMenu($event, menu.id)">
+          {{ menu.label }}<Icon v-if="menu.id === 'layout' && layingOut" icon="lucide:loader-circle" width="12" class="animate-spin" />
+          <Icon v-else icon="lucide:chevron-down" width="12" />
+        </button>
         <button class="story-button" :aria-label="t('缩小')" @click="flow.zoomOut({ duration: 120 })">−</button>
         <button class="story-button" :aria-label="t('放大')" @click="flow.zoomIn({ duration: 120 })">+</button>
-        <button class="story-button" @click="flow.fitView({ padding: 0.2, duration: 180 })">{{ t('适应画布') }}</button>
+        <button class="story-button" @click="fitGraph">{{ t('适应画布') }}</button>
       </nav>
       <section v-if="bridge.debugActive || bridge.debugState || debugIssue" class="story-debug border-b border-ui-line px-3 py-2 text-xs bg-ui-surface" aria-live="polite">
         <div class="flex flex-wrap items-center gap-2">
@@ -389,14 +501,18 @@ onBeforeUnmount(() => { generation++; elk.terminateWorker(); window.removeEventL
         </details>
       </section>
       <div class="flex-1 min-h-0 relative">
-        <VueFlow id="chatbox-dialogue-flow" v-model:nodes="nodes" v-model:edges="edges" :min-zoom="0.015" :max-zoom="2" :delete-key-code="null" :pan-on-scroll="false" :zoom-on-scroll="true" :zoom-on-pinch="true" :selection-on-drag="false" :elevate-edges-on-select="true" :only-render-visible-elements="true" @connect="connect" @edge-update="edgeUpdate" @node-click="selectNode" @node-double-click="({ node }) => enterGroup(node.data.group)" @edge-click="selectEdge" @pane-click="clearGraphSelection" @node-drag-stop="rememberPosition" @viewport-change-end="rememberViewport" @nodes-initialized="fitInitialized">
+        <VueFlow id="chatbox-dialogue-flow" v-model:nodes="nodes" v-model:edges="edges" :min-zoom="0.015" :max-zoom="2" :delete-key-code="null" :pan-on-scroll="false" :zoom-on-scroll="true" :zoom-on-pinch="true" :selection-on-drag="false" :elevate-edges-on-select="true" :only-render-visible-elements="true" @init="restoreViewport" @connect="connect" @edge-update="edgeUpdate" @node-click="selectNode" @node-double-click="({ node }) => enterGroup(node.data.group)" @edge-click="selectEdge" @pane-click="clearGraphSelection" @pane-context-menu="openCanvasContext" @node-drag-stop="rememberPosition" @viewport-change-end="rememberViewport">
           <Background :gap="20" :size="1" pattern-color="rgb(var(--ui-line))" />
           <MiniMap pannable zoomable :width="130" :height="85" />
-          <template #edge-story="edge"><StoryEdge v-bind="edge" /></template>
-          <template #node-story="{ data }">
-            <article class="story-node" :class="[data.kind, { selected: selectedNodeId === data.id, 'current-frame': data.frame && store.currentFrame === data.frame, 'runtime-current': debugNodeState(data, currentRun, store.currentFile?.resourceId, store.debuggingCurrentFile), 'runtime-next': runtimeNext(data) }]" @contextmenu.prevent.stop="openContext($event, data)">
-              <Handle v-if="data.kind !== 'incoming'" type="target" :position="Position.Left" :connectable="['group', 'frame', 'portal'].includes(data.kind)" :aria-label="t('连线入口')" />
-              <Handle v-if="['group', 'frame', 'incoming'].includes(data.kind)" type="source" :position="Position.Right" :connectable="data.kind !== 'incoming'" :aria-label="t('拖出连线')" />
+          <template #edge-story="edge"><StoryEdge v-bind="edge" :wire-style="wireStyle" /></template>
+          <template #connection-line="connection">
+            <path class="vue-flow__connection-path" :class="connection.connectionStatus"
+              :d="storyWirePath(connection, wireStyle, connection.sourceNode?.id === connection.targetNode?.id)[0]" />
+          </template>
+          <template #node-story="{ data, sourcePosition, targetPosition }">
+            <article class="story-node" :class="[data.kind, { selected: selectedNodeId === data.id, 'current-frame': data.frame && store.currentFrame === data.frame, 'runtime-current': debugNodeState(data, currentRun, store.currentFile?.resourceId, store.debuggingCurrentFile), 'runtime-next': runtimeNext(data) }]" @contextmenu.prevent.stop="openNodeContext($event, data)">
+              <Handle v-if="data.kind !== 'incoming'" type="target" :position="targetPosition" :connectable="['group', 'frame', 'portal'].includes(data.kind)" :aria-label="t('连线入口')" />
+              <Handle v-if="['group', 'frame', 'incoming'].includes(data.kind)" type="source" :position="sourcePosition" :connectable="data.kind !== 'incoming'" :aria-label="t('拖出连线')" />
               <div class="story-node-heading flex gap-2 items-center">
                 <Icon v-if="debugNodeState(data, currentRun, store.currentFile?.resourceId, store.debuggingCurrentFile)" icon="lucide:play" class="runtime-marker" width="14" />
                 <Icon :icon="data.kind === 'frame' ? 'lucide:message-square' : data.kind === 'end' ? 'lucide:flag' : 'lucide:folder-tree'" width="14" />
@@ -462,11 +578,30 @@ onBeforeUnmount(() => { generation++; elk.terminateWorker(); window.removeEventL
     </div>
   </div>
   <Teleport to="body">
-    <div v-if="contextMenu" class="story-context" role="menu" :style="{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }" @contextmenu.prevent @keydown="onGraphKeydown" @keydown.esc="contextMenu = null">
-      <code class="block text-xs text-ui-muted mb-2 truncate">{{ contextMenu.group }} {{ contextMenu.index === undefined ? '' : `#${contextMenu.index}` }}</code>
-      <button v-if="['group', 'frame', 'portal', 'incoming'].includes(contextMenu.data.kind)" role="menuitem" class="story-context-action" :disabled="!bridge.connected || bridge.debugStarting || !groups[contextMenu.group]?.[contextMenu.index]" @click="jumpToDialogue"><Icon icon="lucide:play" width="15" />{{ t('跳转对话') }}</button>
-      <button role="menuitem" class="story-context-action" @click="deleteFromContext"><Icon icon="lucide:trash-2" width="15" />{{ contextMenu.data.kind === 'frame' ? t('删除对话') : contextMenu.data.kind === 'group' ? t('删除剧情片段') : t('删除跳转') }} <kbd class="ml-auto text-[10px] text-ui-muted">Delete</kbd></button>
-      <p v-if="['group', 'frame', 'portal', 'incoming'].includes(contextMenu.data.kind)" class="text-[10px] text-ui-muted mt-2 leading-relaxed">{{ t('使用当前草稿在游戏中交互测试，会执行对话中的指令与脚本。') }}</p>
+    <div v-if="contextMenu" :id="menuId" ref="menuElement" class="story-context"
+      :class="{ 'story-context-compact': contextMenu.section }" role="menu"
+      :aria-label="contextMenu.section ? visibleMenus[0].label : t('流程图')"
+      :style="{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }" @contextmenu.prevent @keydown.stop="onMenuKeydown">
+      <template v-if="contextMenu.data">
+        <code class="block text-xs text-ui-muted mb-2 truncate">{{ contextMenu.group }} {{ contextMenu.index === undefined ? '' : `#${contextMenu.index}` }}</code>
+        <button v-if="['group', 'frame', 'portal', 'incoming'].includes(contextMenu.data.kind)" role="menuitem" tabindex="-1" class="story-context-action" :disabled="!bridge.connected || bridge.debugStarting || !groups[contextMenu.group]?.[contextMenu.index]" @click="jumpToDialogue"><Icon icon="lucide:play" width="15" />{{ t('跳转对话') }}</button>
+        <button role="menuitem" tabindex="-1" class="story-context-action" @click="deleteFromContext"><Icon icon="lucide:trash-2" width="15" />{{ contextMenu.data.kind === 'frame' ? t('删除对话') : contextMenu.data.kind === 'group' ? t('删除剧情片段') : t('删除跳转') }} <kbd class="ml-auto text-[10px] text-ui-muted">Delete</kbd></button>
+        <p v-if="['group', 'frame', 'portal', 'incoming'].includes(contextMenu.data.kind)" class="text-[10px] text-ui-muted mt-2 leading-relaxed">{{ t('使用当前草稿在游戏中交互测试，会执行对话中的指令与脚本。') }}</p>
+      </template>
+      <div v-else class="story-view-menu" :class="{ 'story-view-menu-both': !contextMenu.section }">
+        <div v-for="menu in visibleMenus" :key="menu.id" role="group" :aria-label="menu.label">
+          <div v-if="!contextMenu.section" class="story-view-menu-heading">{{ menu.label }}</div>
+          <button v-for="[id, label] in menu.options" :key="id" type="button" tabindex="-1" class="story-view-option"
+            :role="menu.id === 'wire' ? 'menuitemradio' : 'menuitem'"
+            :aria-checked="menu.id === 'wire' ? wireStyle === id : undefined"
+            :disabled="menu.id === 'layout' && (layingOut || !nodes.length)"
+            @click="chooseGraphOption(menu.id, id)">
+            <span v-if="menu.id === 'wire'" class="inline-flex w-4 shrink-0" aria-hidden="true">
+              <Icon v-if="wireStyle === id" icon="lucide:check" width="14" />
+            </span>{{ label }}
+          </button>
+        </div>
+      </div>
     </div>
   </Teleport>
 </template>
@@ -490,9 +625,17 @@ onBeforeUnmount(() => { generation++; elk.terminateWorker(); window.removeEventL
 .story-node.runtime-next:not(.runtime-current) { outline: 2px dashed rgb(var(--ui-link) / .65); outline-offset: 4px; }
 .runtime-marker { fill: currentColor; color: rgb(var(--ui-link)); }
 .story-trace { padding: 3px 5px; background: rgb(var(--ui-inset)); }
-.story-context { position: fixed; z-index: 1000; width: 260px; padding: 12px; background: rgb(var(--ui-bg)); color: rgb(var(--ui-text)); border: 2px solid rgb(var(--ui-border)); box-shadow: 5px 5px 0 rgb(var(--ui-border)); }
+.story-context { position: fixed; z-index: 1000; width: 260px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto; padding: 12px; background: rgb(var(--ui-bg)); color: rgb(var(--ui-text)); border: 2px solid rgb(var(--ui-border)); box-shadow: 5px 5px 0 rgb(var(--ui-border)); }
+.story-context-compact { width: 190px; padding: 5px; }
 .story-context-action { display: flex; align-items: center; gap: 8px; padding: 8px; width: 100%; text-align: left; font-size: 13px; background: rgb(var(--ui-secondary) / .25); }
 .story-context-action:disabled { opacity: .4; cursor: not-allowed; }
+.story-view-menu { font-size: 12px; }
+.story-view-menu-both > div + div { border-top: 1px solid rgb(var(--ui-line)); margin-top: 6px; padding-top: 6px; }
+.story-view-menu-heading { color: rgb(var(--ui-muted)); font-weight: 700; padding: 3px 8px; }
+.story-view-option { width: 100%; display: flex; align-items: center; gap: 3px; padding: 6px 8px; text-align: left; }
+.story-view-option[aria-checked="true"] { color: rgb(var(--ui-link)); }
+.story-view-option:enabled:hover, .story-view-option:focus-visible { background: rgb(var(--ui-inset)); color: rgb(var(--ui-link)); outline: none; }
+.story-view-option:disabled { opacity: .45; }
 .story-node-heading { padding: 10px 12px; border-bottom: 1px solid rgb(var(--ui-line)); background: rgb(var(--ui-surface)); font-family: monospace; }
 .story-node.group .story-node-heading { background: rgb(var(--ui-primary) / .18); }
 .story-node.portal, .story-node.incoming { border-style: dashed; }
@@ -505,6 +648,8 @@ onBeforeUnmount(() => { generation++; elk.terminateWorker(); window.removeEventL
 .story-diagnostics { max-height: 245px; flex-shrink: 0; }
 :deep(.vue-flow__handle) { width: 12px; height: 12px; background: rgb(var(--ui-secondary)); border: 2px solid rgb(var(--ui-border)); border-radius: 0; }
 :deep(.vue-flow__edge-path) { stroke: rgb(var(--ui-link)); stroke-width: 2px; }
+:deep(.vue-flow__connection-path) { stroke: rgb(var(--ui-link)); stroke-width: 2px; }
+:deep(.vue-flow__connection-path.invalid) { stroke: #d15b52; }
 :deep(.vue-flow__edge.selected .vue-flow__edge-path) { stroke-width: 4px; }
 :deep(.possible-edge .vue-flow__edge-path) { stroke-dasharray: 7 4; }
 :deep(.sequence-edge .vue-flow__edge-path) { stroke: rgb(var(--ui-muted)); stroke-dasharray: 2 5; }

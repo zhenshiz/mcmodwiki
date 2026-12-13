@@ -40,6 +40,7 @@ export const useChatBoxEditorStore = defineStore(
     const dialogueDiagnosticsOpen = ref(false)
     const dialogueGraphFocus = ref(null)
     const dialogueGraphLayouts = ref({})
+    const dialogueGraphWireStyle = ref('default')
     const dialogueDebugFollow = ref(true)
     const dialogueDebugPending = ref(false)
     const dialogueDebugIssue = ref('')
@@ -741,6 +742,7 @@ export const useChatBoxEditorStore = defineStore(
       dialogueDiagnosticsOpen,
       dialogueGraphFocus,
       dialogueGraphLayouts,
+      dialogueGraphWireStyle,
       dialogueAnalysis,
       dialogueTheme,
       debuggingCurrentFile,
@@ -802,7 +804,7 @@ export const useChatBoxEditorStore = defineStore(
   },
   {
     persist: {
-      pick: ['translatableKeyColumns', 'translatableKeyRows']
+      pick: ['translatableKeyColumns', 'translatableKeyRows', 'dialogueGraphWireStyle']
     },
   },
 )

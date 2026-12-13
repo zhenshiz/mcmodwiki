@@ -42,7 +42,8 @@ for (const item of resources) {
       if (!release.url.startsWith('/downloads/')) {
         throw new Error(`资源 ${item.id} 的文件必须位于 /downloads/ 或使用 HTTPS 下载地址`)
       }
-      const file = path.resolve(root, `public${release.url}`)
+      const [pathname] = release.url.split('?', 1)
+      const file = path.resolve(root, `public${pathname}`)
       const stats = statSync(file, { throwIfNoEntry: false })
       if (!file.startsWith(`${downloads}${path.sep}`) || !stats?.isFile() || stats.size === 0) {
         throw new Error(`资源 ${item.id} 的下载文件无效：${release.url}`)
